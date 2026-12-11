@@ -1,8 +1,7 @@
 *
-!app.py
 !Makefile
 !requirements.txt
-!run.py
+!*.py
 !.gitignore
 !exemple
 !exemple/*

@@ -10,27 +10,26 @@ def _():
     import matplotlib.pyplot as plt
     import numpy as np
 
-    def parse_vec(text: str, fallback: list[float]) -> np.ndarray:
-        try:
-            vals = [float(x.strip()) for x in text.split(",")]
-            if len(vals) == len(fallback):
-                return np.array(vals, dtype=float)
-        except ValueError:
-            pass
-        return np.array(fallback, dtype=float)
+    from linalg_utils import orthonormal_basis, parse_vec, project_onto_basis
+    from plots import make_basis_plot, make_r2_projection_plot, make_r3_projection_plot, make_signal_projection_plot
+    from signal_utils import build_basis, densify, num_col, read_csv_dataset
 
-    def orthonormal_basis(vecs: list[np.ndarray]) -> list[np.ndarray]:
-        _basis = []
-        for _w in vecs:
-            _u = _w.copy()
-            for _e in _basis:
-                _u = _u - np.dot(_u, _e) * _e
-            _n = np.linalg.norm(_u)
-            if _n > 1e-9:
-                _basis.append(_u / _n)
-        return _basis
-
-    return mo, np, orthonormal_basis, parse_vec, plt
+    return (
+        build_basis,
+        densify,
+        make_basis_plot,
+        make_r2_projection_plot,
+        make_r3_projection_plot,
+        make_signal_projection_plot,
+        mo,
+        np,
+        num_col,
+        orthonormal_basis,
+        parse_vec,
+        plt,
+        project_onto_basis,
+        read_csv_dataset,
+    )
 
 
 @app.cell
@@ -136,7 +135,7 @@ def _(gen2_btn, mo, np):
 
 
 @app.cell
-def _(gen2_btn, mo, np, orthonormal_basis, parse_vec, plt, v2_in, w2d_in):
+def _(gen2_btn, make_r2_projection_plot, mo, np, orthonormal_basis, parse_vec, v2_in, w2d_in):
     _v = parse_vec(v2_in.value, [3.0, 2.0])
     _w = parse_vec(w2d_in.value, [2.0, 1.0])
     _basis = orthonormal_basis([_w])
@@ -153,39 +152,7 @@ def _(gen2_btn, mo, np, orthonormal_basis, parse_vec, plt, v2_in, w2d_in):
             kind="danger",
         )
     else:
-        _e = _basis[0]
-        _proj = np.dot(_v, _e) * _e
-        _perp = _v - _proj
-
-        _fig, _ax = plt.subplots(figsize=(6.5, 4.9))
-        _lim = max(4.0, float(np.max(np.abs(np.vstack([_v, _proj, _perp, _w])))) * 1.25)
-
-        _t = np.linspace(-_lim * 1.2, _lim * 1.2, 2)
-        _ax.plot(
-            _t * _e[0],
-            _t * _e[1],
-            color="#4c78a8",
-            lw=2,
-            alpha=0.5,
-        )
-
-        _ax.quiver(0, 0, *_v, angles="xy", scale_units="xy", scale=1, color="#1f77b4", label=r"$v$")
-        _ax.quiver(0, 0, *_proj, angles="xy", scale_units="xy", scale=1, color="#2ca02c", label=r"$\mathrm{proj}_W(v)$")
-        _ax.quiver(0, 0, *_perp, angles="xy", scale_units="xy", scale=1, color="#d62728", label=r"$v_\perp$")
-        _ax.quiver(0, 0, *_w, angles="xy", scale_units="xy", scale=1, color="#383838", label=r"$w$")
-        _ax.plot([_proj[0], _v[0]], [_proj[1], _v[1]], "r--", lw=1.5)
-
-        _ax.set_xlim(-_lim, _lim)
-        _ax.set_ylim(-_lim, _lim)
-        _ax.set_aspect("equal")
-        _ax.grid(True, alpha=0.3)
-        _ax.axhline(0, color="k", lw=0.5)
-        _ax.axvline(0, color="k", lw=0.5)
-        _ax.set_xlabel("X")
-        _ax.set_ylabel("Y")
-        _ax.legend(loc="upper left")
-        plt.close(_fig)
-
+        _fig, _proj, _perp = make_r2_projection_plot(_v, _w, _basis[0])
         _math_md = mo.md(
             rf"""
 $$
@@ -218,11 +185,11 @@ def _(
     azim,
     elev,
     gen_btn,
+    make_r3_projection_plot,
     mo,
     np,
     orthonormal_basis,
     parse_vec,
-    plt,
     w1_in,
     w2_in,
     v_in,
@@ -253,34 +220,7 @@ def _(
     if not _basis:
         _out = mo.callout(mo.md("Baza pentru W este nulă. Alege vectori nenuli."), kind="danger")
     else:
-        _proj = sum(np.dot(_v, _e) * _e for _e in _basis)
-        _perp = _v - _proj
-
-        _fig = plt.figure(figsize=(6.5, 4.9))
-        _ax = _fig.add_subplot(111, projection="3d")
-        _lim = max(4.0, float(np.max(np.abs(np.vstack([_v, _proj, _perp])))) * 1.25)
-
-        _s = np.linspace(-_lim * 0.85, _lim * 0.85, 10)
-        _S, _T = np.meshgrid(_s, _s)
-        _P = _S[..., None] * _basis[0] + _T[..., None] * _basis[1]
-        _ax.plot_surface(_P[..., 0], _P[..., 1], _P[..., 2], alpha=0.18, color="#4c78a8")
-
-        _ax.quiver(0, 0, 0, *_v, color="#1f77b4", lw=2.4, label=r"$v$")
-        _ax.quiver(0, 0, 0, *_proj, color="#2ca02c", lw=2.4, label=r"$\mathrm{proj}_W(v)$")
-        _ax.quiver(0, 0, 0, *_perp, color="#d62728", lw=2.0, label=r"$v_\perp$")
-        _ax.quiver(0, 0, 0, *_w1, color="#383838", lw=2.4, label=r"$w_1$")
-        _ax.quiver(0, 0, 0, *_w2, color="#383838", lw=2.4, label=r"$w_2$")
-        _ax.plot([_proj[0], _v[0]], [_proj[1], _v[1]], [_proj[2], _v[2]], "r--", lw=1.5)
-
-        _ax.set_xlim(-_lim, _lim)
-        _ax.set_ylim(-_lim, _lim)
-        _ax.set_zlim(-_lim, _lim)
-        _ax.set_xlabel("X")
-        _ax.set_ylabel("Y")
-        _ax.set_zlabel("Z")
-        _ax.view_init(elev=elev.value, azim=azim.value)
-        _ax.legend(loc="upper left")
-        plt.close(_fig)
+        _fig, _proj, _perp = make_r3_projection_plot(_v, _w1, _w2, _basis, elev.value, azim.value)
 
         _math_md = mo.md(
             rf"""
@@ -318,34 +258,13 @@ def _(mo):
 
 
 @app.cell
-def _(csv_files, mo):
-    import csv
-    import io
-
-    def _read_csv_dataset(file) -> dict:
-        name = getattr(file, "name", "dataset.csv")
-        data = file.contents
-        if isinstance(data, bytes):
-            text = data.decode("utf-8-sig", errors="replace")
-        else:
-            text = str(data)
-        rows = list(csv.DictReader(io.StringIO(text)))
-        if not rows:
-            raw = list(csv.reader(io.StringIO(text)))
-            raw = [r for r in raw if any(c.strip() for c in r)]
-            if not raw:
-                return {"name": name, "columns": [], "rows": []}
-            cols = [f"col{i+1}" for i in range(len(raw[0]))]
-            rows = [dict(zip(cols, r)) for r in raw]
-        cols = list(rows[0].keys()) if rows else []
-        return {"name": name, "columns": cols, "rows": rows}
-
+def _(csv_files, mo, read_csv_dataset):
     files = list(csv_files.value or [])
     datasets = []
     csv_error = None
     for f in files:
         try:
-            datasets.append(_read_csv_dataset(f))
+            datasets.append(read_csv_dataset(f))
         except Exception as e:
             csv_error = f"Eroare la citirea CSV '{getattr(f, 'name', '?')}': {e}"
             break
@@ -356,16 +275,21 @@ def _(csv_files, mo):
 
 
 @app.cell
-def _(basis_kind, csv_error, csv_files, dataset_pick, datasets, dim_in, mo, np, plt):
-    def _num_col(rows, col):
-        vals = []
-        for r in rows:
-            v = (r.get(col) or "").strip()
-            if v == "":
-                continue
-            vals.append(float(v))
-        return np.array(vals, dtype=float)
-
+def _(
+    basis_kind,
+    build_basis,
+    csv_error,
+    csv_files,
+    dataset_pick,
+    datasets,
+    densify,
+    dim_in,
+    make_basis_plot,
+    make_signal_projection_plot,
+    mo,
+    np,
+    num_col,
+):
     _err = csv_error
     _t = np.linspace(0.0, 1.0, 100)
     _y = None
@@ -381,22 +305,22 @@ def _(basis_kind, csv_error, csv_files, dataset_pick, datasets, dim_in, mo, np, 
             num_cols = []
             for c in cols:
                 try:
-                    _num_col(ds["rows"], c)
+                    num_col(ds["rows"], c)
                     num_cols.append(c)
                 except Exception:
                     pass
             if len(num_cols) >= 2:
                 tc, yc = num_cols[0], num_cols[1]
                 try:
-                    _t = _num_col(ds["rows"], tc)
-                    _y = _num_col(ds["rows"], yc)
+                    _t = num_col(ds["rows"], tc)
+                    _y = num_col(ds["rows"], yc)
                     _info = f"Dataset: {ds['name']} | t={tc}, y={yc}, n={len(_y)}"
                 except Exception as e:
                     _err = f"Eroare la citirea coloanelor: {e}"
             elif len(num_cols) == 1:
                 yc = num_cols[0]
                 try:
-                    _y = _num_col(ds["rows"], yc)
+                    _y = num_col(ds["rows"], yc)
                     _t = np.arange(len(_y), dtype=float)
                     _info = f"Dataset: {ds['name']} | y={yc}, t=0..{len(_y)-1}, n={len(_y)}"
                 except Exception as e:
@@ -408,57 +332,16 @@ def _(basis_kind, csv_error, csv_files, dataset_pick, datasets, dim_in, mo, np, 
     if _err is None and _dim < 0:
         _err = "Dimensiunea (d/k) trebuie să fie >= 0."
 
-    _controls = mo.hstack([basis_kind, dim_in], justify="start", gap=1.0, wrap=True)
-
     if _err:
         _signal_out = mo.md("")
         _out = mo.callout(mo.md(_err), kind="warn")
         _basis_info = ""
     else:
-        def _basis_on(tvals):
-            tvals = np.asarray(tvals, dtype=float)
-            tmin, tmax = float(np.min(tvals)), float(np.max(tvals))
-            dt = tmax - tmin
-            tn = (tvals - tmin) / dt if dt != 0 else tvals.copy()
-            labels = []
-            cols = []
-            if basis_kind.value == "Polinomială":
-                max_d = min(_dim, 256)
-                for d in range(max_d + 1):
-                    cols.append(tn ** d)
-                    labels.append(rf"$t^{{{d}}}$")
-                info = f"Subspațiu W = span{{1, t, ..., t^{max_d}}}, dim(W) = {max_d + 1} (t normalizat)"
-            else:
-                max_k = min(_dim, 256)
-                cols.append(np.ones_like(tn))
-                labels.append(r"$1$")
-                for k in range(1, max_k + 1):
-                    cols.append(np.cos(2 * np.pi * k * tn))
-                    labels.append(rf"$\cos(2\pi\cdot {k}\cdot t)$")
-                    cols.append(np.sin(2 * np.pi * k * tn))
-                    labels.append(rf"$\sin(2\pi\cdot {k}\cdot t)$")
-                info = f"Subspațiu W = span{{1, cos(2πkt), sin(2πkt), k=1..{max_k}}}, dim(W) = {2 * max_k + 1} (t normalizat)"
-            return np.column_stack(cols), labels, info
-
-        def _densify(tvals, yvals, target=1500):
-            td, yd = np.asarray(tvals, dtype=float), np.asarray(yvals, dtype=float)
-            while len(td) < target and len(td) > 1:
-                tm = (td[:-1] + td[1:]) / 2.0
-                ym = (yd[:-1] + yd[1:]) / 2.0
-                t_new = np.empty(td.size + tm.size, dtype=float)
-                y_new = np.empty(yd.size + ym.size, dtype=float)
-                t_new[0::2] = td
-                t_new[1::2] = tm
-                y_new[0::2] = yd
-                y_new[1::2] = ym
-                td, yd = t_new, y_new
-            return td, yd
-
         _t_plot, _y_plot = _t, _y
         if _y is not None and len(_y) == len(_t):
-            _t_plot, _y_plot = _densify(_t, _y, target=1500)
+            _t_plot, _y_plot = densify(_t, _y, target=1500)
 
-        _A_t, _labels_t, _basis_info = _basis_on(_t_plot)
+        _A_t, _labels_t, _basis_info = build_basis(_t_plot, basis_kind.value, _dim)
         _y_proj = None
         if _y_plot is not None and len(_y_plot) == len(_t_plot):
             _Q, _ = np.linalg.qr(_A_t, mode="reduced")
@@ -466,32 +349,11 @@ def _(basis_kind, csv_error, csv_files, dataset_pick, datasets, dim_in, mo, np, 
 
         _signal_out = mo.md("")
         if _y_plot is not None and len(_y_plot) == len(_t_plot):
-            _fig_s, _ax_s = plt.subplots(figsize=(10, 4.2), dpi=160)
-            _ax_s.plot(_t_plot, _y_plot, color="black", lw=1.0, alpha=0.5, label="semnal (y)")
-            if _y_proj is not None:
-                _err_line = _y_plot - _y_proj
-                _ax_s.plot(_t_plot, _y_proj, color="#d62728", lw=1.8, label="proiecția pe W")
-                _ax_s.plot(_t_plot, _err_line, color="#2ca02c", lw=1.2, alpha=0.8, label="eroare (y - proj_W(y))")
-            _ax_s.set_xlabel("t")
-            _ax_s.set_ylabel("y")
-            _ax_s.set_title("Semnalul încărcat, proiecția pe W și eroarea")
-            _ax_s.grid(True, alpha=0.3)
-            _ax_s.legend(loc="upper right")
-            plt.close(_fig_s)
-            _signal_out = _fig_s
+            _signal_out = make_signal_projection_plot(_t_plot, _y_plot, _y_proj)
 
         _t_dense = np.linspace(float(np.min(_t)), float(np.max(_t)), max(len(_t), 1200))
-        _A_dense, _labels, _basis_info = _basis_on(_t_dense)
-        _fig, _ax = plt.subplots(figsize=(11, 5.5), dpi=140)
-        for i in range(_A_dense.shape[1]):
-            _ax.plot(_t_dense, _A_dense[:, i], lw=1.8, label=_labels[i])
-        _ax.set_xlabel("t")
-        _ax.set_ylabel("valoare")
-        _ax.set_title("Vectorii (funcțiile) bazei subspațiului W pe intervalul de timp")
-        _ax.grid(True, alpha=0.3)
-        _ax.legend(loc="upper right", ncol=2, fontsize=8)
-        plt.close(_fig)
-        _out = _fig
+        _A_dense, _labels, _basis_info = build_basis(_t_dense, basis_kind.value, _dim)
+        _out = make_basis_plot(_t_dense, _A_dense, _labels)
 
     page5 = mo.vstack(
         [

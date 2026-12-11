@@ -34,6 +34,10 @@ run-server:
 edit:
 	$(VENV_PYTHON) -m marimo edit app.py
 
+APP_DATA := app.py linalg_utils.py signal_utils.py plots.py
+ADD_DATA = $(foreach f,$(APP_DATA),--add-data "$(f)$(SEP).")
+ADD_DATA_WIN = $(foreach f,$(APP_DATA),--add-data "$(f);.")
+
 PYINSTALLER_FLAGS := --onefile --name $(APP_NAME) \
 	--collect-all marimo \
 	--collect-all pymdownx \
@@ -45,13 +49,11 @@ PYINSTALLER_FLAGS := --onefile --name $(APP_NAME) \
 	--exclude-module marimo._tutorials
 
 exe:
-	$(VENV_PYTHON) -m PyInstaller $(PYINSTALLER_FLAGS) \
-		--add-data "app.py$(SEP)." \
+	$(VENV_PYTHON) -m PyInstaller $(PYINSTALLER_FLAGS) $(ADD_DATA) \
 		run.py
 
 exe-win:
-	$(WINE_PYTHON) -m PyInstaller $(PYINSTALLER_FLAGS) \
-		--add-data "app.py;." \
+	$(WINE_PYTHON) -m PyInstaller $(PYINSTALLER_FLAGS) $(ADD_DATA_WIN) \
 		run.py
 
 test-win:

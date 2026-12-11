@@ -1,5 +1,6 @@
 import os
 import sys
+
 from marimo._cli.cli import main as marimo_main
 
 
@@ -9,5 +10,7 @@ def resource_path(rel_path: str) -> str:
 
 
 if __name__ == "__main__":
-    sys.argv = ["marimo", "run", resource_path("app.py")]
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, base)
+    sys.argv = ["marimo", "run", os.path.join(base, "app.py")]
     sys.exit(marimo_main())
