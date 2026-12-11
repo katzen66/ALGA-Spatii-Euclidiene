@@ -62,52 +62,21 @@ def _(gen_btn, mo, np):
 
 @app.cell
 def _(mo):
-    sec1 = mo.md(
-        r"""
-# 1. Definirea produsului scalar
+    from pathlib import Path
 
-Pentru $u,v\in\mathbb{R}^n$, $\langle u,v\rangle=\sum_{i=1}^{n}u_i v_i$, cu $\|v\|=\sqrt{\langle v,v\rangle}$.
+    try:
+        _base = Path(__file__).resolve().parent
+    except NameError:
+        _base = Path.cwd()
+    _teorie_dir = _base / "teorie"
 
-**Proprietăți:**
-- **Liniaritate:** $\langle \alpha u+\beta w,v\rangle=\alpha\langle u,v\rangle+\beta\langle w,v\rangle$ &nbsp; (din $\sum_i(\alpha u_i+\beta w_i)v_i=\alpha\sum_i u_i v_i+\beta\sum_i w_i v_i$)
-- **Simetrie:** $\langle u,v\rangle=\langle v,u\rangle$
-- **Pozitivitate:** $\langle v,v\rangle=\sum_i v_i^2\ge 0$, iar $\langle v,v\rangle=0 \Leftrightarrow v=0$
-"""
-    )
-    sec2 = mo.md(
-        r"""
-# 2. Studiul ortogonalității vectorilor
+    def _load_md(name: str) -> str:
+        return (_teorie_dir / name).read_text(encoding="utf-8")
 
-$u\perp v \Leftrightarrow \langle u,v\rangle=0$.
-
-**Extindere la subspații:** $v\perp W$ dacă $\langle v,w\rangle=0,\ \forall w\in W$ (echivalent: $v$ este ortogonal pe o bază a lui $W$).
-
-**Baze ortogonale:** baza $\{e_1,\ldots,e_k\}$ a lui $W$ este *ortogonală* dacă $\langle e_i,e_j\rangle=0$ ($i\neq j$) și *ortonormată* dacă în plus $\|e_i\|=1$.
-"""
-    )
-    sec3 = mo.md(
-        r"""
-# 3. Formula proiecției pe subspații
-
-Pentru $W$ cu baza ortonormată $\{e_1,\ldots,e_k\}$:
-$$
-\operatorname{proj}_W(v)=\sum_{i=1}^{k}\langle v,e_i\rangle\, e_i
-\qquad
-\left(\text{în general: } \sum_{i=1}^{k}\frac{\langle v,e_i\rangle}{\langle e_i,e_i\rangle}e_i\right)
-$$
-
-**Derivare:** cu $p=\sum c_i e_i$ și condiția $v-p\perp W$, din $\langle v-p,e_j\rangle=0$ rezultă $c_j=\langle v,e_j\rangle$.
-
-**Verificare:** $v=\operatorname{proj}_W(v)+\bigl(v-\operatorname{proj}_W(v)\bigr)$, cu $v-\operatorname{proj}_W(v)\in W^\perp$.
-"""
-    )
-    section4_intro = mo.md(
-        r"""
-# 4. Construirea descompunerilor ortogonale
-$$\forall v \in \mathbb{R}^n, \forall W \text{ s.s.l. cu } dim{W}<n \text{ există o descompunere unică: }
-v = v_{\parallel} + v_{\perp}, \qquad v_{\parallel} = \operatorname{proj}_W(v) \in W, \quad v_{\perp} = v - v_{\parallel} \in W^{\perp}, \text{ cu } \langle v_{\parallel},v_{\perp}\rangle=0 \text{ și } \|v\|^2=\|v_{\parallel}\|^2+\|v_{\perp}\|^2$$
-"""
-    )
+    sec1 = mo.md(_load_md("01_produs_scalar.md"))
+    sec2 = mo.md(_load_md("02_ortogonalitate.md"))
+    sec3 = mo.md(_load_md("03_proiectie.md"))
+    section4_intro = mo.md(_load_md("04_descompuneri.md"))
     return sec1, sec2, sec3, section4_intro
 
 

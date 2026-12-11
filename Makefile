@@ -35,8 +35,9 @@ edit:
 	$(VENV_PYTHON) -m marimo edit app.py
 
 APP_DATA := app.py linalg_utils.py signal_utils.py plots.py
-ADD_DATA = $(foreach f,$(APP_DATA),--add-data "$(f)$(SEP).")
-ADD_DATA_WIN = $(foreach f,$(APP_DATA),--add-data "$(f);.")
+APP_DATA_DIRS := teorie
+ADD_DATA = $(foreach f,$(APP_DATA),--add-data "$(f)$(SEP).") $(foreach d,$(APP_DATA_DIRS),--add-data "$(d)$(SEP)$(d)")
+ADD_DATA_WIN = $(foreach f,$(APP_DATA),--add-data "$(f);.") $(foreach d,$(APP_DATA_DIRS),--add-data "$(d);$(d)")
 
 PYINSTALLER_FLAGS := --onefile --name $(APP_NAME) \
 	--collect-all marimo \
