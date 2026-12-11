@@ -36,7 +36,7 @@ def _():
 @app.cell
 def _(mo):
     gen_btn = mo.ui.button(
-        label="Generează valori",
+        label="Gen. val.",
         value=0,
         on_click=lambda v: (v or 0) + 1,
     )
@@ -55,39 +55,67 @@ def _(gen_btn, mo, np):
         _w1_str = ", ".join(map(str, np.round(_rng.uniform(-2, 2, 3), 1)))
         _w2_str = ", ".join(map(str, np.round(_rng.uniform(-2, 2, 3), 1)))
 
-    v_in = mo.ui.text(value=_v_str, label="v")
-    w1_in = mo.ui.text(value=_w1_str, label="w1")
-    w2_in = mo.ui.text(value=_w2_str, label="w2")
+    v_in = mo.ui.text(value=_v_str, label="v", full_width=False)
+    w1_in = mo.ui.text(value=_w1_str, label="w1", full_width=False)
+    w2_in = mo.ui.text(value=_w2_str, label="w2", full_width=False)
     return w1_in, w2_in, v_in
 
 
 @app.cell
 def _(mo):
-    theory = mo.md(
+    sec1 = mo.md(
         r"""
 # 1. Definirea produsului scalar
-Pentru $u,v\in\mathbb{R}^n$, $\langle u,v\rangle=\sum_{i=1}^{n}u_i v_i$, cu $\|v\|=\sqrt{\langle v,v\rangle}$. Proprietăți: (i) *liniaritate* $\langle \alpha u+\beta w,v\rangle=\alpha\langle u,v\rangle+\beta\langle w,v\rangle$ (din $\sum_i(\alpha u_i+\beta w_i)v_i=\alpha\sum_i u_i v_i+\beta\sum_i w_i v_i$); (ii) *simetrie* $\langle u,v\rangle=\langle v,u\rangle$; (iii) *pozitivitate* $\langle v,v\rangle=\sum_i v_i^2\ge 0$, iar $\langle v,v\rangle=0 \Leftrightarrow v=0$.
 
+Pentru $u,v\in\mathbb{R}^n$, $\langle u,v\rangle=\sum_{i=1}^{n}u_i v_i$, cu $\|v\|=\sqrt{\langle v,v\rangle}$.
+
+**Proprietăți:**
+- **Liniaritate:** $\langle \alpha u+\beta w,v\rangle=\alpha\langle u,v\rangle+\beta\langle w,v\rangle$ &nbsp; (din $\sum_i(\alpha u_i+\beta w_i)v_i=\alpha\sum_i u_i v_i+\beta\sum_i w_i v_i$)
+- **Simetrie:** $\langle u,v\rangle=\langle v,u\rangle$
+- **Pozitivitate:** $\langle v,v\rangle=\sum_i v_i^2\ge 0$, iar $\langle v,v\rangle=0 \Leftrightarrow v=0$
+"""
+    )
+    sec2 = mo.md(
+        r"""
 # 2. Studiul ortogonalității vectorilor
-$u\perp v \Leftrightarrow \langle u,v\rangle=0$. Extindere: $v\perp W$ dacă $\langle v,w\rangle=0,\ \forall w\in W$ (echivalent: ortogonal pe o bază a lui $W$). Baza $\{e_1,\ldots,e_k\}$ a lui $W$ este *ortogonală* dacă $\langle e_i,e_j\rangle=0$ ($i\neq j$) și *ortonormată* dacă în plus $\|e_i\|=1$.
 
+$u\perp v \Leftrightarrow \langle u,v\rangle=0$.
+
+**Extindere la subspații:** $v\perp W$ dacă $\langle v,w\rangle=0,\ \forall w\in W$ (echivalent: $v$ este ortogonal pe o bază a lui $W$).
+
+**Baze ortogonale:** baza $\{e_1,\ldots,e_k\}$ a lui $W$ este *ortogonală* dacă $\langle e_i,e_j\rangle=0$ ($i\neq j$) și *ortonormată* dacă în plus $\|e_i\|=1$.
+"""
+    )
+    sec3 = mo.md(
+        r"""
 # 3. Formula proiecției pe subspații
-Pentru $W$ cu bază ortonormată $\{e_1,\ldots,e_k\}$, $\operatorname{proj}_W(v)=\sum_{i=1}^{k}\langle v,e_i\rangle e_i$ (în general $\sum_{i=1}^{k}\frac{\langle v,e_i\rangle}{\langle e_i,e_i\rangle}e_i$). Derivare: cu $p=\sum c_i e_i$ și condiția $v-p\perp W$, din $\langle v-p,e_j\rangle=0$ rezultă $c_j=\langle v,e_j\rangle$. Verificare: $v=\operatorname{proj}_W(v)+\bigl(v-\operatorname{proj}_W(v)\bigr)$, cu $v-\operatorname{proj}_W(v)\in W^\perp$.
+
+Pentru $W$ cu baza ortonormată $\{e_1,\ldots,e_k\}$:
+$$
+\operatorname{proj}_W(v)=\sum_{i=1}^{k}\langle v,e_i\rangle\, e_i
+\qquad
+\left(\text{în general: } \sum_{i=1}^{k}\frac{\langle v,e_i\rangle}{\langle e_i,e_i\rangle}e_i\right)
+$$
+
+**Derivare:** cu $p=\sum c_i e_i$ și condiția $v-p\perp W$, din $\langle v-p,e_j\rangle=0$ rezultă $c_j=\langle v,e_j\rangle$.
+
+**Verificare:** $v=\operatorname{proj}_W(v)+\bigl(v-\operatorname{proj}_W(v)\bigr)$, cu $v-\operatorname{proj}_W(v)\in W^\perp$.
 """
     )
     section4_intro = mo.md(
         r"""
 # 4. Construirea descompunerilor ortogonale
-Pentru orice $v$ și subspațiu $W$ există unic $v=v_{\parallel}+v_{\perp}$, $v_{\parallel}=\operatorname{proj}_W(v)\in W$, $v_{\perp}=v-v_{\parallel}\in W^\perp$, cu $\langle v_{\parallel},v_{\perp}\rangle=0$ și $\|v\|^2=\|v_{\parallel}\|^2+\|v_{\perp}\|^2$. Construire: se alege o bază ortogonală/ortonormată a lui $W$, se calculează $v_{\parallel}$, apoi $v_{\perp}$.
+$$\forall v \in \mathbb{R}^n, \forall W \text{ s.s.l. cu } dim{W}<n \text{ există o descompunere unică: }
+v = v_{\parallel} + v_{\perp}, \qquad v_{\parallel} = \operatorname{proj}_W(v) \in W, \quad v_{\perp} = v - v_{\parallel} \in W^{\perp}, \text{ cu } \langle v_{\parallel},v_{\perp}\rangle=0 \text{ și } \|v\|^2=\|v_{\parallel}\|^2+\|v_{\perp}\|^2$$
 """
     )
-    return theory, section4_intro
+    return sec1, sec2, sec3, section4_intro
 
 
 @app.cell
 def _(mo):
     gen2_btn = mo.ui.button(
-        label="Generează valori",
+        label="Gen. val.",
         value=0,
         on_click=lambda v: (v or 0) + 1,
     )
@@ -102,8 +130,8 @@ def _(gen2_btn, mo, np):
         _v_str = ", ".join(map(str, np.round(_rng.uniform(-4, 4, 2), 1)))
         _w_str = ", ".join(map(str, np.round(_rng.uniform(-3, 3, 2), 1)))
 
-    v2_in = mo.ui.text(value=_v_str, label="v")
-    w2d_in = mo.ui.text(value=_w_str, label="w")
+    v2_in = mo.ui.text(value=_v_str, label="v", full_width=False)
+    w2d_in = mo.ui.text(value=_w_str, label="w", full_width=False)
     return v2_in, w2d_in
 
 
@@ -113,13 +141,9 @@ def _(gen2_btn, mo, np, orthonormal_basis, parse_vec, plt, v2_in, w2d_in):
     _w = parse_vec(w2d_in.value, [2.0, 1.0])
     _basis = orthonormal_basis([_w])
 
-    _controls = mo.vstack(
-        [
-            mo.md("### Valori"),
-            gen2_btn,
-            v2_in,
-            w2d_in,
-        ],
+    _controls = mo.hstack(
+        [v2_in.style({"maxWidth": "170px"}), w2d_in.style({"maxWidth": "170px"}), gen2_btn.style({"whiteSpace": "nowrap"})],
+        justify="start",
         gap=0.5,
     )
 
@@ -133,7 +157,7 @@ def _(gen2_btn, mo, np, orthonormal_basis, parse_vec, plt, v2_in, w2d_in):
         _proj = np.dot(_v, _e) * _e
         _perp = _v - _proj
 
-        _fig, _ax = plt.subplots(figsize=(6.0, 5.0))
+        _fig, _ax = plt.subplots(figsize=(6.5, 4.9))
         _lim = max(4.0, float(np.max(np.abs(np.vstack([_v, _proj, _perp, _w])))) * 1.25)
 
         _t = np.linspace(-_lim * 1.2, _lim * 1.2, 2)
@@ -164,33 +188,27 @@ def _(gen2_btn, mo, np, orthonormal_basis, parse_vec, plt, v2_in, w2d_in):
 
         _math_md = mo.md(
             rf"""
-###
 $$
-v = \operatorname{{proj}}_W(v) + v_\perp, \quad \operatorname{{proj}}_W(v) = \langle v, e \rangle e
-$$
-
-$$
+\begin{{gathered}}
+v = \operatorname{{proj}}_W(v) + v_\perp, \quad \operatorname{{proj}}_W(v) = \langle v, e \rangle e \\[4pt]
 v = \begin{{bmatrix}} {_v[0]:.2f} \\ {_v[1]:.2f} \end{{bmatrix}}, \quad
 \operatorname{{proj}}_W(v) = \begin{{bmatrix}} {_proj[0]:.2f} \\ {_proj[1]:.2f} \end{{bmatrix}}, \quad
-v_\perp = \begin{{bmatrix}} {_perp[0]:.2f} \\ {_perp[1]:.2f} \end{{bmatrix}}
-$$
-
-$$
-\langle \operatorname{{proj}}_W(v),\, v_\perp \rangle = {np.dot(_proj, _perp):.2e}
-$$
-
-$$
+v_\perp = \begin{{bmatrix}} {_perp[0]:.2f} \\ {_perp[1]:.2f} \end{{bmatrix}} \\[4pt]
+\langle \operatorname{{proj}}_W(v),\, v_\perp \rangle = {np.dot(_proj, _perp):.2e} \\[4pt]
 \|v\|^2 = {np.dot(_v, _v):.3f} \quad \stackrel{{?}}{{=}} \quad \|\operatorname{{proj}}_W(v)\|^2 + \|v_\perp\|^2 = {np.dot(_proj, _proj) + np.dot(_perp, _perp):.3f}
+\end{{gathered}}
 $$
 """
         )
-        _out = mo.hstack([_fig, _math_md], widths=[1.15, 1.0], align="start")
+        _out = mo.vstack([_fig, _math_md], gap=0.2)
 
     page3 = mo.vstack(
         [
             mo.md(r"### Proiecție în $\mathbb{R}^2$ (pe o dreaptă)"),
-            mo.hstack([_controls, _out], widths=[0.28, 1.0], align="start"),
-        ]
+            _controls,
+            _out,
+        ],
+        gap=0.35,
     )
     return (page3,)
 
@@ -217,15 +235,19 @@ def _(
 
     _controls = mo.vstack(
         [
-            mo.md("### Valori & Unghi 3D"),
-            gen_btn,
-            v_in,
-            w1_in,
-            w2_in,
-            elev,
-            azim,
+            mo.hstack(
+                [
+                    v_in.style({"maxWidth": "165px"}),
+                    w1_in.style({"maxWidth": "165px"}),
+                    w2_in.style({"maxWidth": "165px"}),
+                    gen_btn.style({"whiteSpace": "nowrap"}),
+                ],
+                justify="start",
+                gap=0.4,
+            ),
+            mo.hstack([elev, azim], justify="start", gap=1.0),
         ],
-        gap=0.5,
+        gap=0.25,
     )
 
     if not _basis:
@@ -234,7 +256,7 @@ def _(
         _proj = sum(np.dot(_v, _e) * _e for _e in _basis)
         _perp = _v - _proj
 
-        _fig = plt.figure(figsize=(6.5, 5.5))
+        _fig = plt.figure(figsize=(6.5, 4.9))
         _ax = _fig.add_subplot(111, projection="3d")
         _lim = max(4.0, float(np.max(np.abs(np.vstack([_v, _proj, _perp])))) * 1.25)
 
@@ -262,40 +284,58 @@ def _(
 
         _math_md = mo.md(
             rf"""
-###
 $$
-v = \operatorname{{proj}}_W(v) + v_\perp, \quad \operatorname{{proj}}_W(v) = \sum_{{i}} \langle v, e_i \rangle e_i
-$$
-
-$$
+\begin{{gathered}}
+v = \operatorname{{proj}}_W(v) + v_\perp, \quad \operatorname{{proj}}_W(v) = \sum_{{i}} \langle v, e_i \rangle e_i \\[4pt]
 v = \begin{{bmatrix}} {_v[0]:.2f} \\ {_v[1]:.2f} \\ {_v[2]:.2f} \end{{bmatrix}}, \quad
 \operatorname{{proj}}_W(v) = \begin{{bmatrix}} {_proj[0]:.2f} \\ {_proj[1]:.2f} \\ {_proj[2]:.2f} \end{{bmatrix}}, \quad
-v_\perp = \begin{{bmatrix}} {_perp[0]:.2f} \\ {_perp[1]:.2f} \\ {_perp[2]:.2f} \end{{bmatrix}}
-$$
-
-$$
-\langle \operatorname{{proj}}_W(v),\, v_\perp \rangle = {np.dot(_proj, _perp):.2e}
-$$
-
-$$
+v_\perp = \begin{{bmatrix}} {_perp[0]:.2f} \\ {_perp[1]:.2f} \\ {_perp[2]:.2f} \end{{bmatrix}} \\[4pt]
+\langle \operatorname{{proj}}_W(v),\, v_\perp \rangle = {np.dot(_proj, _perp):.2e} \\[4pt]
 \|v\|^2 = {np.dot(_v, _v):.3f} \quad \stackrel{{?}}{{=}} \quad \|\operatorname{{proj}}_W(v)\|^2 + \|v_\perp\|^2 = {np.dot(_proj, _proj) + np.dot(_perp, _perp):.3f}
+\end{{gathered}}
 $$
 """
         )
-        _out = mo.hstack([_fig, _math_md], widths=[1.15, 1.0], align="start")
+        _out = mo.vstack([_fig, _math_md], gap=0.2)
 
     page4 = mo.vstack(
         [
             mo.md(r"### Proiecție în $\mathbb{R}^3$ (pe un plan)"),
-            mo.hstack([_controls, _out], widths=[0.28, 1.0], align="start"),
-        ]
+            _controls,
+            _out,
+        ],
+        gap=0.35,
     )
     return (page4,)
 
 
 @app.cell
-def _(mo, page3, page4, section4_intro, theory):
-    mo.vstack([theory, section4_intro, page3, page4], gap=1.25)
+def _(mo, page3, page4, sec1, sec2, sec3, section4_intro):
+    _page_style = {
+        "maxWidth": "1200px",
+        "width": "100%",
+        "margin": "0 auto",
+        "fontSize": "1.1rem",
+        "lineHeight": "1.75",
+        "padding": "1.5rem 1rem",
+    }
+
+    _sec4 = mo.vstack(
+        [
+            section4_intro,
+            mo.hstack([page3, page4], widths=[1, 1], gap=1.5, align="start"),
+        ],
+        gap=1.0,
+    ).style({"width": "100%", "padding": "1rem 0.5rem"})
+
+    mo.ui.tabs(
+        {
+            "1. Produs scalar": mo.vstack([sec1], gap=1).style(_page_style),
+            "2. Ortogonalitate": mo.vstack([sec2], gap=1).style(_page_style),
+            "3. Proiecție": mo.vstack([sec3], gap=1).style(_page_style),
+            "4. Descompuneri ortogonale": _sec4,
+        }
+    )
     return
 
 
