@@ -28,6 +28,9 @@ install-win:
 run:
 	$(VENV_PYTHON) -m marimo run app.py
 
+run-server:
+	$(VENV_PYTHON) -m marimo run app.py --host 0.0.0.0 --allow-origins '*' --base-url /alga-project
+
 edit:
 	$(VENV_PYTHON) -m marimo edit app.py
 
