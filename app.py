@@ -310,7 +310,207 @@ $$
 
 
 @app.cell
-def _(mo, page3, page4, sec1, sec2, sec3, section4_intro):
+def _(mo):
+    csv_files = mo.ui.file(filetypes=[".csv"], multiple=True, label="Încarcă CSV")
+    basis_kind = mo.ui.radio(["Polinomială", "Fourier"], value="Polinomială", label="Bază W")
+    dim_in = mo.ui.number(value=2, step=1, label="d / k")
+    return basis_kind, csv_files, dim_in
+
+
+@app.cell
+def _(csv_files, mo):
+    import csv
+    import io
+
+    def _read_csv_dataset(file) -> dict:
+        name = getattr(file, "name", "dataset.csv")
+        data = file.contents
+        if isinstance(data, bytes):
+            text = data.decode("utf-8-sig", errors="replace")
+        else:
+            text = str(data)
+        rows = list(csv.DictReader(io.StringIO(text)))
+        if not rows:
+            raw = list(csv.reader(io.StringIO(text)))
+            raw = [r for r in raw if any(c.strip() for c in r)]
+            if not raw:
+                return {"name": name, "columns": [], "rows": []}
+            cols = [f"col{i+1}" for i in range(len(raw[0]))]
+            rows = [dict(zip(cols, r)) for r in raw]
+        cols = list(rows[0].keys()) if rows else []
+        return {"name": name, "columns": cols, "rows": rows}
+
+    files = list(csv_files.value or [])
+    datasets = []
+    csv_error = None
+    for f in files:
+        try:
+            datasets.append(_read_csv_dataset(f))
+        except Exception as e:
+            csv_error = f"Eroare la citirea CSV '{getattr(f, 'name', '?')}': {e}"
+            break
+
+    options = [d["name"] for d in datasets] or ["(niciun CSV)"]
+    dataset_pick = mo.ui.radio(options, value=options[0], label="Dataset")
+    return csv_error, dataset_pick, datasets
+
+
+@app.cell
+def _(basis_kind, csv_error, csv_files, dataset_pick, datasets, dim_in, mo, np, plt):
+    def _num_col(rows, col):
+        vals = []
+        for r in rows:
+            v = (r.get(col) or "").strip()
+            if v == "":
+                continue
+            vals.append(float(v))
+        return np.array(vals, dtype=float)
+
+    _err = csv_error
+    _t = np.linspace(0.0, 1.0, 100)
+    _y = None
+    _info = None
+
+    if not _err and datasets:
+        wanted = dataset_pick.value
+        ds = next((d for d in datasets if d["name"] == wanted), datasets[0])
+        cols = ds["columns"]
+        if len(cols) < 1:
+            _err = f"Datasetul '{ds['name']}' nu are coloane."
+        else:
+            num_cols = []
+            for c in cols:
+                try:
+                    _num_col(ds["rows"], c)
+                    num_cols.append(c)
+                except Exception:
+                    pass
+            if len(num_cols) >= 2:
+                tc, yc = num_cols[0], num_cols[1]
+                try:
+                    _t = _num_col(ds["rows"], tc)
+                    _y = _num_col(ds["rows"], yc)
+                    _info = f"Dataset: {ds['name']} | t={tc}, y={yc}, n={len(_y)}"
+                except Exception as e:
+                    _err = f"Eroare la citirea coloanelor: {e}"
+            elif len(num_cols) == 1:
+                yc = num_cols[0]
+                try:
+                    _y = _num_col(ds["rows"], yc)
+                    _t = np.arange(len(_y), dtype=float)
+                    _info = f"Dataset: {ds['name']} | y={yc}, t=0..{len(_y)-1}, n={len(_y)}"
+                except Exception as e:
+                    _err = f"Eroare la citirea coloanei: {e}"
+            else:
+                _err = f"Datasetul '{ds['name']}' nu are coloane numerice."
+
+    _dim = int(dim_in.value)
+    if _err is None and _dim < 0:
+        _err = "Dimensiunea (d/k) trebuie să fie >= 0."
+
+    _controls = mo.hstack([basis_kind, dim_in], justify="start", gap=1.0, wrap=True)
+
+    if _err:
+        _signal_out = mo.md("")
+        _out = mo.callout(mo.md(_err), kind="warn")
+        _basis_info = ""
+    else:
+        def _basis_on(tvals):
+            tvals = np.asarray(tvals, dtype=float)
+            tmin, tmax = float(np.min(tvals)), float(np.max(tvals))
+            dt = tmax - tmin
+            tn = (tvals - tmin) / dt if dt != 0 else tvals.copy()
+            labels = []
+            cols = []
+            if basis_kind.value == "Polinomială":
+                max_d = min(_dim, 256)
+                for d in range(max_d + 1):
+                    cols.append(tn ** d)
+                    labels.append(rf"$t^{{{d}}}$")
+                info = f"Subspațiu W = span{{1, t, ..., t^{max_d}}}, dim(W) = {max_d + 1} (t normalizat)"
+            else:
+                max_k = min(_dim, 256)
+                cols.append(np.ones_like(tn))
+                labels.append(r"$1$")
+                for k in range(1, max_k + 1):
+                    cols.append(np.cos(2 * np.pi * k * tn))
+                    labels.append(rf"$\cos(2\pi\cdot {k}\cdot t)$")
+                    cols.append(np.sin(2 * np.pi * k * tn))
+                    labels.append(rf"$\sin(2\pi\cdot {k}\cdot t)$")
+                info = f"Subspațiu W = span{{1, cos(2πkt), sin(2πkt), k=1..{max_k}}}, dim(W) = {2 * max_k + 1} (t normalizat)"
+            return np.column_stack(cols), labels, info
+
+        def _densify(tvals, yvals, target=1500):
+            td, yd = np.asarray(tvals, dtype=float), np.asarray(yvals, dtype=float)
+            while len(td) < target and len(td) > 1:
+                tm = (td[:-1] + td[1:]) / 2.0
+                ym = (yd[:-1] + yd[1:]) / 2.0
+                t_new = np.empty(td.size + tm.size, dtype=float)
+                y_new = np.empty(yd.size + ym.size, dtype=float)
+                t_new[0::2] = td
+                t_new[1::2] = tm
+                y_new[0::2] = yd
+                y_new[1::2] = ym
+                td, yd = t_new, y_new
+            return td, yd
+
+        _t_plot, _y_plot = _t, _y
+        if _y is not None and len(_y) == len(_t):
+            _t_plot, _y_plot = _densify(_t, _y, target=1500)
+
+        _A_t, _labels_t, _basis_info = _basis_on(_t_plot)
+        _y_proj = None
+        if _y_plot is not None and len(_y_plot) == len(_t_plot):
+            _Q, _ = np.linalg.qr(_A_t, mode="reduced")
+            _y_proj = _Q @ (_Q.T @ _y_plot)
+
+        _signal_out = mo.md("")
+        if _y_plot is not None and len(_y_plot) == len(_t_plot):
+            _fig_s, _ax_s = plt.subplots(figsize=(10, 4.2), dpi=160)
+            _ax_s.plot(_t_plot, _y_plot, color="black", lw=1.0, alpha=0.5, label="semnal (y)")
+            if _y_proj is not None:
+                _err_line = _y_plot - _y_proj
+                _ax_s.plot(_t_plot, _y_proj, color="#d62728", lw=1.8, label="proiecția pe W")
+                _ax_s.plot(_t_plot, _err_line, color="#2ca02c", lw=1.2, alpha=0.8, label="eroare (y - proj_W(y))")
+            _ax_s.set_xlabel("t")
+            _ax_s.set_ylabel("y")
+            _ax_s.set_title("Semnalul încărcat, proiecția pe W și eroarea")
+            _ax_s.grid(True, alpha=0.3)
+            _ax_s.legend(loc="upper right")
+            plt.close(_fig_s)
+            _signal_out = _fig_s
+
+        _t_dense = np.linspace(float(np.min(_t)), float(np.max(_t)), max(len(_t), 1200))
+        _A_dense, _labels, _basis_info = _basis_on(_t_dense)
+        _fig, _ax = plt.subplots(figsize=(11, 5.5), dpi=140)
+        for i in range(_A_dense.shape[1]):
+            _ax.plot(_t_dense, _A_dense[:, i], lw=1.8, label=_labels[i])
+        _ax.set_xlabel("t")
+        _ax.set_ylabel("valoare")
+        _ax.set_title("Vectorii (funcțiile) bazei subspațiului W pe intervalul de timp")
+        _ax.grid(True, alpha=0.3)
+        _ax.legend(loc="upper right", ncol=2, fontsize=8)
+        plt.close(_fig)
+        _out = _fig
+
+    page5 = mo.vstack(
+        [
+            mo.md("# 5. Aplicație"),
+            mo.md("Upload CSV (multiple), selectare dataset, definirea subspațiului relevant `W` și reprezentarea vectorilor bazei."),
+            mo.hstack([csv_files, basis_kind, dim_in], justify="start", gap=1.0, wrap=True),
+            dataset_pick,
+            mo.callout(mo.md(_info), kind="neutral") if _info else mo.md(""),
+            _signal_out,
+            mo.callout(mo.md(_basis_info), kind="neutral") if not _err else mo.md(""),
+            _out,
+        ],
+        gap=0.75,
+    ).style({"maxWidth": "1100px", "width": "100%", "margin": "0 auto", "padding": "1.5rem 1rem"})
+    return (page5,)
+
+
+@app.cell
+def _(mo, page3, page4, page5, sec1, sec2, sec3, section4_intro):
     _page_style = {
         "maxWidth": "1200px",
         "width": "100%",
@@ -334,6 +534,7 @@ def _(mo, page3, page4, sec1, sec2, sec3, section4_intro):
             "2. Ortogonalitate": mo.vstack([sec2], gap=1).style(_page_style),
             "3. Proiecție": mo.vstack([sec3], gap=1).style(_page_style),
             "4. Descompuneri ortogonale": _sec4,
+            "5. Aplicație": page5,
         }
     )
     return
