@@ -63,6 +63,29 @@ def _(gen_btn, mo, np):
 
 @app.cell
 def _(mo):
+    theory = mo.md(
+        r"""
+# 1. Definirea produsului scalar
+Pentru $u,v\in\mathbb{R}^n$, $\langle u,v\rangle=\sum_{i=1}^{n}u_i v_i$, cu $\|v\|=\sqrt{\langle v,v\rangle}$. Proprietăți: (i) *liniaritate* $\langle \alpha u+\beta w,v\rangle=\alpha\langle u,v\rangle+\beta\langle w,v\rangle$ (din $\sum_i(\alpha u_i+\beta w_i)v_i=\alpha\sum_i u_i v_i+\beta\sum_i w_i v_i$); (ii) *simetrie* $\langle u,v\rangle=\langle v,u\rangle$; (iii) *pozitivitate* $\langle v,v\rangle=\sum_i v_i^2\ge 0$, iar $\langle v,v\rangle=0 \Leftrightarrow v=0$.
+
+# 2. Studiul ortogonalității vectorilor
+$u\perp v \Leftrightarrow \langle u,v\rangle=0$. Extindere: $v\perp W$ dacă $\langle v,w\rangle=0,\ \forall w\in W$ (echivalent: ortogonal pe o bază a lui $W$). Baza $\{e_1,\ldots,e_k\}$ a lui $W$ este *ortogonală* dacă $\langle e_i,e_j\rangle=0$ ($i\neq j$) și *ortonormată* dacă în plus $\|e_i\|=1$.
+
+# 3. Formula proiecției pe subspații
+Pentru $W$ cu bază ortonormată $\{e_1,\ldots,e_k\}$, $\operatorname{proj}_W(v)=\sum_{i=1}^{k}\langle v,e_i\rangle e_i$ (în general $\sum_{i=1}^{k}\frac{\langle v,e_i\rangle}{\langle e_i,e_i\rangle}e_i$). Derivare: cu $p=\sum c_i e_i$ și condiția $v-p\perp W$, din $\langle v-p,e_j\rangle=0$ rezultă $c_j=\langle v,e_j\rangle$. Verificare: $v=\operatorname{proj}_W(v)+\bigl(v-\operatorname{proj}_W(v)\bigr)$, cu $v-\operatorname{proj}_W(v)\in W^\perp$.
+"""
+    )
+    section4_intro = mo.md(
+        r"""
+# 4. Construirea descompunerilor ortogonale
+Pentru orice $v$ și subspațiu $W$ există unic $v=v_{\parallel}+v_{\perp}$, $v_{\parallel}=\operatorname{proj}_W(v)\in W$, $v_{\perp}=v-v_{\parallel}\in W^\perp$, cu $\langle v_{\parallel},v_{\perp}\rangle=0$ și $\|v\|^2=\|v_{\parallel}\|^2+\|v_{\perp}\|^2$. Construire: se alege o bază ortogonală/ortonormată a lui $W$, se calculează $v_{\parallel}$, apoi $v_{\perp}$.
+"""
+    )
+    return theory, section4_intro
+
+
+@app.cell
+def _(mo):
     gen2_btn = mo.ui.button(
         label="Generează valori",
         value=0,
@@ -120,7 +143,6 @@ def _(gen2_btn, mo, np, orthonormal_basis, parse_vec, plt, v2_in, w2d_in):
             color="#4c78a8",
             lw=2,
             alpha=0.5,
-            label=r"$W=\mathrm{span}\{w\}$",
         )
 
         _ax.quiver(0, 0, *_v, angles="xy", scale_units="xy", scale=1, color="#1f77b4", label=r"$v$")
@@ -142,8 +164,7 @@ def _(gen2_btn, mo, np, orthonormal_basis, parse_vec, plt, v2_in, w2d_in):
 
         _math_md = mo.md(
             rf"""
-### Calcul și verificare
-
+###
 $$
 v = \operatorname{{proj}}_W(v) + v_\perp, \quad \operatorname{{proj}}_W(v) = \langle v, e \rangle e
 $$
@@ -167,7 +188,7 @@ $$
 
     page3 = mo.vstack(
         [
-            mo.md(r"# 3. Decompoziție ortogonală în $\mathbb{R}^2$"),
+            mo.md(r"### Proiecție în $\mathbb{R}^2$ (pe o dreaptă)"),
             mo.hstack([_controls, _out], widths=[0.28, 1.0], align="start"),
         ]
     )
@@ -241,8 +262,7 @@ def _(
 
         _math_md = mo.md(
             rf"""
-### Calcul și verificare
-
+###
 $$
 v = \operatorname{{proj}}_W(v) + v_\perp, \quad \operatorname{{proj}}_W(v) = \sum_{{i}} \langle v, e_i \rangle e_i
 $$
@@ -266,7 +286,7 @@ $$
 
     page4 = mo.vstack(
         [
-            mo.md("# 4. Decompoziție ortogonală în $\\mathbb{R}^3$"),
+            mo.md(r"### Proiecție în $\mathbb{R}^3$ (pe un plan)"),
             mo.hstack([_controls, _out], widths=[0.28, 1.0], align="start"),
         ]
     )
@@ -274,8 +294,8 @@ $$
 
 
 @app.cell
-def _(mo, page3, page4):
-    mo.vstack([page3, page4], gap=1.5)
+def _(mo, page3, page4, section4_intro, theory):
+    mo.vstack([theory, section4_intro, page3, page4], gap=1.25)
     return
 
 
