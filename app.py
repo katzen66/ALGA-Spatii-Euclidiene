@@ -105,20 +105,18 @@ def _(
         ax = fig.add_subplot(111, projection="3d")
         lim = max(4.0, float(np.max(np.abs(np.vstack([v, proj, perp])))) * 1.25)
 
-        if len(basis) == 2:
-            s = np.linspace(-lim * 0.85, lim * 0.85, 10)
-            S, T = np.meshgrid(s, s)
-            P = S[..., None] * basis[0] + T[..., None] * basis[1]
-            ax.plot_surface(P[..., 0], P[..., 1], P[..., 2], alpha=0.18, color="#4c78a8")
-        else:
-            t = np.linspace(-lim * 0.9, lim * 0.9, 2)
-            L = t[:, None] * basis[0]
-            ax.plot(L[:, 0], L[:, 1], L[:, 2], color="#4c78a8", lw=2, alpha=0.6, label="W")
-
+        s = np.linspace(-lim * 0.85, lim * 0.85, 10)
+        S, T = np.meshgrid(s, s)
+        P = S[..., None] * basis[0] + T[..., None] * basis[1]
+        ax.plot_surface(P[..., 0], P[..., 1], P[..., 2], alpha=0.18, color="#4c78a8")
+        
         ax.quiver(0, 0, 0, *v, color="#1f77b4", lw=2.4, label=r"$v$")
         ax.quiver(0, 0, 0, *proj, color="#2ca02c", lw=2.4, label=r"$\mathrm{proj}_W(v)$")
         ax.quiver(0, 0, 0, *perp, color="#d62728", lw=2.0, label=r"$v_\perp$")
+        ax.quiver(0, 0, 0, *w1, color="#383838", lw=2.4, label=r"$w_1$")
+        ax.quiver(0, 0, 0, *w2, color="#383838", lw=2.4, label=r"$w_2$")
         ax.plot([proj[0], v[0]], [proj[1], v[1]], [proj[2], v[2]], "r--", lw=1.5)
+        
 
         ax.set_xlim(-lim, lim)
         ax.set_ylim(-lim, lim)
