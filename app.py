@@ -298,10 +298,22 @@ def _(
         [
             mo.md("# 5. Aplicație"),
             mo.md("Upload CSV (multiple), selectare dataset, definirea subspațiului relevant `W` și reprezentarea vectorilor bazei."),
-            mo.hstack([csv_files, basis_kind, dim_in], justify="start", gap=1.0, wrap=True),
-            dataset_pick,
-            mo.callout(mo.md(_info), kind="neutral") if _info else mo.md(""),
-            _signal_out,
+            mo.hstack(
+                [
+                    mo.vstack(
+                        [
+                            mo.hstack([dataset_pick, csv_files], justify="start", gap=1.0, wrap=True, align="end"),
+                            mo.hstack([basis_kind, dim_in], justify="start", gap=1.0, wrap=True),
+                            mo.callout(mo.md(_info), kind="neutral") if _info else mo.md(""),
+                        ],
+                        gap=0.5,
+                    ),
+                    _signal_out,
+                ],
+                widths=[1, 2],
+                gap=1.0,
+                align="start",
+            ),
             mo.callout(mo.md(_basis_info), kind="neutral") if not _err else mo.md(""),
             _out,
         ],
