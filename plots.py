@@ -63,26 +63,43 @@ def make_r3_projection_plot(v: np.ndarray, w1: np.ndarray, w2: np.ndarray, basis
     return fig, proj, perp
 
 
-def make_signal_projection_plot(t_plot, y_plot, y_proj, y_clean_plot=None):
-    fig, ax = plt.subplots(figsize=(10, 4.2), dpi=160)
-    if y_clean_plot is not None:
-        ax.plot(t_plot, y_plot, color="gray", lw=1.0, alpha=0.45, label="semnal cu zgomot (y)")
-        ax.plot(t_plot, y_clean_plot, color="black", lw=1.4, alpha=0.9, label="semnal real")
-    else:
-        ax.plot(t_plot, y_plot, color="black", lw=1.0, alpha=0.5, label="semnal (y)")
+def make_signal_projection_plot(t_plot, y_plot, y_proj, y_clean_plot=None, show=None):
+    fig, ax = plt.subplots(figsize=(13, 4.8), dpi=160)
+    labels = {
+        "y": "y (observat)",
+        "s": "s (semnal real)",
+        "s_hat": "ŝ = proj_W(y)",
+        "eroare": "ŝ - s (eroare)",
+        "reziduu": "r = y - ŝ (reziduu)",
+    }
+    show = set(show) if show is not None else set(labels.values())
+
+    if labels["y"] in show:
+        if y_clean_plot is not None:
+            ax.plot(t_plot, y_plot, color="gray", lw=1.0, alpha=0.45, label=labels["y"])
+        else:
+            ax.plot(t_plot, y_plot, color="black", lw=1.0, alpha=0.5, label=labels["y"])
+
+    if labels["s"] in show and y_clean_plot is not None:
+        ax.plot(t_plot, y_clean_plot, color="black", lw=1.4, alpha=0.9, label=labels["s"])
 
     if y_proj is not None:
-        ax.plot(t_plot, y_proj, color="#d62728", lw=1.8, label="proiecția pe W")
+        if labels["s_hat"] in show:
+            ax.plot(t_plot, y_proj, color="#d62728", lw=1.8, label=labels["s_hat"])
         if y_clean_plot is not None:
-            err_line = y_proj - y_clean_plot
-            ax.plot(t_plot, err_line, color="#2ca02c", lw=1.2, alpha=0.8, label="eroare (proj_W(y) - semnal real)")
+            if labels["eroare"] in show:
+                err_line = y_proj - y_clean_plot
+                ax.plot(t_plot, err_line, color="#2ca02c", lw=1.2, alpha=0.8, label=labels["eroare"])
+            if labels["reziduu"] in show:
+                residual = y_plot - y_proj
+                ax.plot(t_plot, residual, color="#ff7f0e", lw=1.0, alpha=0.7, label=labels["reziduu"])
         else:
-            err_line = y_plot - y_proj
-            ax.plot(t_plot, err_line, color="#2ca02c", lw=1.2, alpha=0.8, label="eroare (y - proj_W(y))")
+            if labels["reziduu"] in show:
+                err_line = y_plot - y_proj
+                ax.plot(t_plot, err_line, color="#2ca02c", lw=1.2, alpha=0.8, label=labels["reziduu"])
 
     ax.set_xlabel("t")
-    ax.set_ylabel("y")
-    ax.set_title("Semnalul încărcat, proiecția pe W și eroarea")
+    ax.set_ylabel("valoare")
     ax.grid(True, alpha=0.3)
     ax.legend(loc="upper right")
     plt.close(fig)
@@ -90,7 +107,7 @@ def make_signal_projection_plot(t_plot, y_plot, y_proj, y_clean_plot=None):
 
 
 def make_basis_plot(t_dense, A_dense, labels):
-    fig, ax = plt.subplots(figsize=(11, 5.5), dpi=140)
+    fig, ax = plt.subplots(figsize=(13, 5.5), dpi=140)
     for i in range(A_dense.shape[1]):
         ax.plot(t_dense, A_dense[:, i], lw=1.8, label=labels[i])
     ax.set_xlabel("t")

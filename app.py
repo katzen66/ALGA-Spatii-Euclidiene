@@ -235,7 +235,12 @@ def _(BASIS_DEFAULT, BASIS_OPTIONS, DIM_DEFAULT, mo):
     csv_files = mo.ui.file(filetypes=[".csv"], multiple=True, label="Încarcă CSV")
     basis_kind = mo.ui.radio(BASIS_OPTIONS, value=BASIS_DEFAULT, label="Bază W")
     dim_in = mo.ui.number(value=DIM_DEFAULT, step=1, label="d / k")
-    return basis_kind, csv_files, dim_in
+    show_opts = mo.ui.multiselect(
+        options=["y (observat)", "s (semnal real)", "ŝ = proj_W(y)", "ŝ - s (eroare)", "r = y - ŝ (reziduu)"],
+        value=["y (observat)", "s (semnal real)", "ŝ = proj_W(y)", "ŝ - s (eroare)", "r = y - ŝ (reziduu)"],
+        label="Afișează",
+    )
+    return basis_kind, csv_files, dim_in, show_opts
 
 
 @app.cell
@@ -245,8 +250,9 @@ def _(csv_files, load_datasets, mo):
 
     options = [d["name"] for d in datasets] or ["(niciun CSV)"]
     dataset_pick = mo.ui.radio(options, value=options[0], label="Dataset")
-    noise_pick = mo.ui.radio(["Fără zgomot", "Cu zgomot"], value="Fără zgomot", label="Zgomot")
-    return csv_error, dataset_pick, datasets, noise_pick
+    noise_pick = mo.ui.radio(["Fără zgomot", "Din CSV", "Generat"], value="Fără zgomot", label="Zgomot")
+    noise_sigma = mo.ui.number(value=0.2, step=0.05, label="σ")
+    return csv_error, dataset_pick, datasets, noise_pick, noise_sigma
 
 
 @app.cell
@@ -258,13 +264,20 @@ def _(
     dataset_pick, datasets,
     densify, dim_in,
     make_basis_plot, make_signal_projection_plot,
-    mo, noise_pick, np, sec5, select_signal,
+    mo, noise_pick, noise_sigma, np, sec5, select_signal, show_opts,
 ):
     _err = csv_error
-    _add_noise = (noise_pick.value == "Cu zgomot")
+    _noise_mode = noise_pick.value
+    _add_noise_csv = (_noise_mode == "Din CSV")
     _y_clean = None
     if _err is None:
-        _t, _y, _info, _err, _y_clean = select_signal(datasets, dataset_pick.value, add_noise=_add_noise)
+        _t, _y, _info, _err, _y_clean = select_signal(datasets, dataset_pick.value, add_noise=_add_noise_csv)
+        if _err is None and _noise_mode == "Generat" and _y is not None:
+            _y_clean = _y.copy()
+            _sigma = float(noise_sigma.value or 0.0)
+            _rng = np.random.default_rng(0)
+            _y = _y + _rng.normal(0.0, _sigma, size=len(_y))
+            _info = (_info or "") + f" | +zgomot generat (σ={_sigma:g})"
     else:
         _t, _y, _info = np.linspace(0.0, 1.0, 100), None, None
 
@@ -289,9 +302,15 @@ def _(
             _signal_out = mo.md("")
             if _y_plot is not None and len(_y_plot) == len(_t_plot):
                 _y_clean_plot = None
-                if _add_noise and _y_clean is not None and len(_y_clean) == len(_t):
+                if _noise_mode != "Fără zgomot" and _y_clean is not None and len(_y_clean) == len(_t):
                     _, _y_clean_plot = densify(_t, _y_clean, target=DENSIFY_TARGET)
-                _signal_out = make_signal_projection_plot(_t_plot, _y_plot, _y_proj, y_clean_plot=_y_clean_plot)
+                _signal_out = make_signal_projection_plot(
+                    _t_plot,
+                    _y_plot,
+                    _y_proj,
+                    y_clean_plot=_y_clean_plot,
+                    show=set(show_opts.value or []),
+                )
 
             _t_dense, _A_dense, _labels, _basis_info = compute_basis_preview(
                 _t,
@@ -308,8 +327,18 @@ def _(
                 [
                     mo.vstack(
                         [
-                            mo.hstack([dataset_pick, noise_pick, csv_files], justify="start", gap=1.0, wrap=True, align="end"),
-                            mo.hstack([basis_kind, dim_in], justify="start", gap=1.0, wrap=True),
+                            mo.hstack(
+                                [
+                                    dataset_pick,
+                                    mo.hstack([noise_pick, noise_sigma.style({"minWidth": "110px", "width": "110px"})], justify="start", gap=0.8, align="end"),
+                                    csv_files,
+                                ],
+                                justify="start",
+                                gap=1.0,
+                                wrap=True,
+                                align="end",
+                            ),
+                            mo.hstack([basis_kind, dim_in, show_opts], justify="start", gap=1.0, wrap=True),
                             mo.callout(mo.md(_info), kind="neutral") if _info else mo.md(""),
                         ],
                         gap=0.5,

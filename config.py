@@ -33,7 +33,7 @@ PAGE_STYLE = {
     "padding": "1.5rem 1rem",
 }
 APP_PAGE_STYLE = {
-    "maxWidth": "1100px",
+    "maxWidth": "100%",
     "width": "100%",
     "margin": "0 auto",
     "padding": "1.5rem 1rem",
