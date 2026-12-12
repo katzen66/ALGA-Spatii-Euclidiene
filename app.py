@@ -10,43 +10,67 @@ def _():
     import matplotlib.pyplot as plt
     import numpy as np
 
+    from config import (
+        APP_PAGE_STYLE,
+        AZIM_DEFAULT, AZIM_MAX, AZIM_MIN,
+        BASIS_DEFAULT, BASIS_OPTIONS,
+        DENSE_POINTS_MIN, DENSIFY_TARGET,
+        DIM_DEFAULT,
+        ELEV_DEFAULT, ELEV_MAX, ELEV_MIN,
+        PAGE_STYLE,
+        R2_DEFAULT_V, R2_DEFAULT_V_STR,
+        R2_DEFAULT_W, R2_DEFAULT_W_STR,
+        R3_DEFAULT_V, R3_DEFAULT_V_STR,
+        R3_DEFAULT_W1, R3_DEFAULT_W1_STR,
+        R3_DEFAULT_W2, R3_DEFAULT_W2_STR,
+    )
+    from content_utils import get_teorie_dir, load_md
     from linalg_utils import orthonormal_basis, parse_vec, project_onto_basis
     from plots import make_basis_plot, make_r2_projection_plot, make_r3_projection_plot, make_signal_projection_plot
-    from signal_utils import build_basis, densify, num_col, read_csv_dataset
+    from signal_utils import (
+        build_basis,
+        compute_basis_preview, compute_signal_projection, densify,
+        load_datasets, num_col, read_csv_dataset, select_signal,
+    )
 
     return (
+        APP_PAGE_STYLE,
+        AZIM_DEFAULT, AZIM_MAX, AZIM_MIN,
+        BASIS_DEFAULT, BASIS_OPTIONS,
+        DENSE_POINTS_MIN, DENSIFY_TARGET,
+        DIM_DEFAULT,
+        ELEV_DEFAULT, ELEV_MAX, ELEV_MIN,
+        PAGE_STYLE,
+        R2_DEFAULT_V, R2_DEFAULT_V_STR,
+        R2_DEFAULT_W, R2_DEFAULT_W_STR,
+        R3_DEFAULT_V, R3_DEFAULT_V_STR,
+        R3_DEFAULT_W1, R3_DEFAULT_W1_STR,
+        R3_DEFAULT_W2, R3_DEFAULT_W2_STR,
         build_basis,
-        densify,
-        make_basis_plot,
-        make_r2_projection_plot,
-        make_r3_projection_plot,
-        make_signal_projection_plot,
-        mo,
-        np,
-        num_col,
-        orthonormal_basis,
-        parse_vec,
-        plt,
-        project_onto_basis,
-        read_csv_dataset,
+        compute_basis_preview, compute_signal_projection, densify,
+        get_teorie_dir, load_datasets, load_md,
+        make_basis_plot, make_r2_projection_plot, make_r3_projection_plot, make_signal_projection_plot,
+        mo, np, num_col, orthonormal_basis, parse_vec,
+        plt, project_onto_basis, read_csv_dataset,
+        select_signal,
     )
 
 
 @app.cell
-def _(mo):
+def _(AZIM_DEFAULT, AZIM_MAX, AZIM_MIN, ELEV_DEFAULT, ELEV_MAX, ELEV_MIN, mo):
     gen_btn = mo.ui.button(
         label="Gen. val.",
         value=0,
         on_click=lambda v: (v or 0) + 1,
     )
-    elev = mo.ui.slider(-90, 90, value=22, label="Elevație")
-    azim = mo.ui.slider(-180, 180, value=40, label="Azimut")
+    elev = mo.ui.slider(ELEV_MIN, ELEV_MAX, value=ELEV_DEFAULT, label="Elevație")
+    azim = mo.ui.slider(AZIM_MIN, AZIM_MAX, value=AZIM_DEFAULT, label="Azimut")
     return azim, elev, gen_btn
 
 
 @app.cell
-def _(gen_btn, mo, np):
-    _v_str, _w1_str, _w2_str = "3, 4, 3", "1, 0, 0.3", "0, 1, -0.4"
+def _(R3_DEFAULT_V_STR, R3_DEFAULT_W1_STR, R3_DEFAULT_W2_STR, gen_btn, mo, np):
+    _v_str, _w1_str, _w2_str = R3_DEFAULT_V_STR, R3_DEFAULT_W1_STR, R3_DEFAULT_W2_STR
 
     if gen_btn.value and gen_btn.value > 0:
         _rng = np.random.default_rng()
@@ -61,22 +85,13 @@ def _(gen_btn, mo, np):
 
 
 @app.cell
-def _(mo):
-    from pathlib import Path
+def _(get_teorie_dir, load_md, mo):
+    _teorie_dir = get_teorie_dir(__file__)
 
-    try:
-        _base = Path(__file__).resolve().parent
-    except NameError:
-        _base = Path.cwd()
-    _teorie_dir = _base / "teorie"
-
-    def _load_md(name: str) -> str:
-        return (_teorie_dir / name).read_text(encoding="utf-8")
-
-    sec1 = mo.md(_load_md("01_produs_scalar.md"))
-    sec2 = mo.md(_load_md("02_ortogonalitate.md"))
-    sec3 = mo.md(_load_md("03_proiectie.md"))
-    section4_intro = mo.md(_load_md("04_descompuneri.md"))
+    sec1 = mo.md(load_md(_teorie_dir / "01_produs_scalar.md"))
+    sec2 = mo.md(load_md(_teorie_dir / "02_ortogonalitate.md"))
+    sec3 = mo.md(load_md(_teorie_dir / "03_proiectie.md"))
+    section4_intro = mo.md(load_md(_teorie_dir / "04_descompuneri.md"))
     return sec1, sec2, sec3, section4_intro
 
 
@@ -91,8 +106,8 @@ def _(mo):
 
 
 @app.cell
-def _(gen2_btn, mo, np):
-    _v_str, _w_str = "3, 2", "2, 1"
+def _(R2_DEFAULT_V_STR, R2_DEFAULT_W_STR, gen2_btn, mo, np):
+    _v_str, _w_str = R2_DEFAULT_V_STR, R2_DEFAULT_W_STR
     if gen2_btn.value and gen2_btn.value > 0:
         _rng = np.random.default_rng()
         _v_str = ", ".join(map(str, np.round(_rng.uniform(-4, 4, 2), 1)))
@@ -104,9 +119,9 @@ def _(gen2_btn, mo, np):
 
 
 @app.cell
-def _(gen2_btn, make_r2_projection_plot, mo, np, orthonormal_basis, parse_vec, v2_in, w2d_in):
-    _v = parse_vec(v2_in.value, [3.0, 2.0])
-    _w = parse_vec(w2d_in.value, [2.0, 1.0])
+def _(R2_DEFAULT_V, R2_DEFAULT_W, gen2_btn, make_r2_projection_plot, mo, np, orthonormal_basis, parse_vec, v2_in, w2d_in):
+    _v = parse_vec(v2_in.value, R2_DEFAULT_V)
+    _w = parse_vec(w2d_in.value, R2_DEFAULT_W)
     _basis = orthonormal_basis([_w])
 
     _controls = mo.hstack(
@@ -151,21 +166,17 @@ $$
 
 @app.cell
 def _(
-    azim,
-    elev,
+    R3_DEFAULT_V, R3_DEFAULT_W1, R3_DEFAULT_W2,
+    azim, elev,
     gen_btn,
     make_r3_projection_plot,
-    mo,
-    np,
-    orthonormal_basis,
-    parse_vec,
-    w1_in,
-    w2_in,
-    v_in,
+    mo, np,
+    orthonormal_basis, parse_vec,
+    w1_in, w2_in, v_in,
 ):
-    _v = parse_vec(v_in.value, [3.0, 4.0, 3.0])
-    _w1 = parse_vec(w1_in.value, [1.0, 0.0, 0.3])
-    _w2 = parse_vec(w2_in.value, [0.0, 1.0, -0.4])
+    _v = parse_vec(v_in.value, R3_DEFAULT_V)
+    _w1 = parse_vec(w1_in.value, R3_DEFAULT_W1)
+    _w2 = parse_vec(w2_in.value, R3_DEFAULT_W2)
 
     _basis = orthonormal_basis([_w1, _w2])
 
@@ -219,24 +230,17 @@ $$
 
 
 @app.cell
-def _(mo):
+def _(BASIS_DEFAULT, BASIS_OPTIONS, DIM_DEFAULT, mo):
     csv_files = mo.ui.file(filetypes=[".csv"], multiple=True, label="Încarcă CSV")
-    basis_kind = mo.ui.radio(["Polinomială", "Fourier"], value="Polinomială", label="Bază W")
-    dim_in = mo.ui.number(value=2, step=1, label="d / k")
+    basis_kind = mo.ui.radio(BASIS_OPTIONS, value=BASIS_DEFAULT, label="Bază W")
+    dim_in = mo.ui.number(value=DIM_DEFAULT, step=1, label="d / k")
     return basis_kind, csv_files, dim_in
 
 
 @app.cell
-def _(csv_files, mo, read_csv_dataset):
+def _(csv_files, load_datasets, mo):
     files = list(csv_files.value or [])
-    datasets = []
-    csv_error = None
-    for f in files:
-        try:
-            datasets.append(read_csv_dataset(f))
-        except Exception as e:
-            csv_error = f"Eroare la citirea CSV '{getattr(f, 'name', '?')}': {e}"
-            break
+    datasets, csv_error = load_datasets(files)
 
     options = [d["name"] for d in datasets] or ["(niciun CSV)"]
     dataset_pick = mo.ui.radio(options, value=options[0], label="Dataset")
@@ -245,84 +249,50 @@ def _(csv_files, mo, read_csv_dataset):
 
 @app.cell
 def _(
-    basis_kind,
-    build_basis,
-    csv_error,
-    csv_files,
-    dataset_pick,
-    datasets,
-    densify,
+    APP_PAGE_STYLE,
+    DENSE_POINTS_MIN, DENSIFY_TARGET,
+    basis_kind, compute_basis_preview, compute_signal_projection,
+    csv_error, csv_files,
+    dataset_pick, datasets,
     dim_in,
-    make_basis_plot,
-    make_signal_projection_plot,
-    mo,
-    np,
-    num_col,
+    make_basis_plot, make_signal_projection_plot,
+    mo, np, select_signal,
 ):
     _err = csv_error
-    _t = np.linspace(0.0, 1.0, 100)
-    _y = None
-    _info = None
-
-    if not _err and datasets:
-        wanted = dataset_pick.value
-        ds = next((d for d in datasets if d["name"] == wanted), datasets[0])
-        cols = ds["columns"]
-        if len(cols) < 1:
-            _err = f"Datasetul '{ds['name']}' nu are coloane."
-        else:
-            num_cols = []
-            for c in cols:
-                try:
-                    num_col(ds["rows"], c)
-                    num_cols.append(c)
-                except Exception:
-                    pass
-            if len(num_cols) >= 2:
-                tc, yc = num_cols[0], num_cols[1]
-                try:
-                    _t = num_col(ds["rows"], tc)
-                    _y = num_col(ds["rows"], yc)
-                    _info = f"Dataset: {ds['name']} | t={tc}, y={yc}, n={len(_y)}"
-                except Exception as e:
-                    _err = f"Eroare la citirea coloanelor: {e}"
-            elif len(num_cols) == 1:
-                yc = num_cols[0]
-                try:
-                    _y = num_col(ds["rows"], yc)
-                    _t = np.arange(len(_y), dtype=float)
-                    _info = f"Dataset: {ds['name']} | y={yc}, t=0..{len(_y)-1}, n={len(_y)}"
-                except Exception as e:
-                    _err = f"Eroare la citirea coloanei: {e}"
-            else:
-                _err = f"Datasetul '{ds['name']}' nu are coloane numerice."
+    if _err is None:
+        _t, _y, _info, _err = select_signal(datasets, dataset_pick.value)
+    else:
+        _t, _y, _info = np.linspace(0.0, 1.0, 100), None, None
 
     _dim = int(dim_in.value)
-    if _err is None and _dim < 0:
-        _err = "Dimensiunea (d/k) trebuie să fie >= 0."
-
     if _err:
         _signal_out = mo.md("")
         _out = mo.callout(mo.md(_err), kind="warn")
         _basis_info = ""
     else:
-        _t_plot, _y_plot = _t, _y
-        if _y is not None and len(_y) == len(_t):
-            _t_plot, _y_plot = densify(_t, _y, target=1500)
+        _t_plot, _y_plot, _y_proj, _basis_info, _proj_err = compute_signal_projection(
+            _t,
+            _y,
+            basis_kind.value,
+            _dim,
+            densify_target=DENSIFY_TARGET,
+        )
+        if _proj_err:
+            _signal_out = mo.md("")
+            _out = mo.callout(mo.md(_proj_err), kind="warn")
+            _basis_info = ""
+        else:
+            _signal_out = mo.md("")
+            if _y_plot is not None and len(_y_plot) == len(_t_plot):
+                _signal_out = make_signal_projection_plot(_t_plot, _y_plot, _y_proj)
 
-        _A_t, _labels_t, _basis_info = build_basis(_t_plot, basis_kind.value, _dim)
-        _y_proj = None
-        if _y_plot is not None and len(_y_plot) == len(_t_plot):
-            _Q, _ = np.linalg.qr(_A_t, mode="reduced")
-            _y_proj = _Q @ (_Q.T @ _y_plot)
-
-        _signal_out = mo.md("")
-        if _y_plot is not None and len(_y_plot) == len(_t_plot):
-            _signal_out = make_signal_projection_plot(_t_plot, _y_plot, _y_proj)
-
-        _t_dense = np.linspace(float(np.min(_t)), float(np.max(_t)), max(len(_t), 1200))
-        _A_dense, _labels, _basis_info = build_basis(_t_dense, basis_kind.value, _dim)
-        _out = make_basis_plot(_t_dense, _A_dense, _labels)
+            _t_dense, _A_dense, _labels, _basis_info = compute_basis_preview(
+                _t,
+                basis_kind.value,
+                _dim,
+                dense_points_min=DENSE_POINTS_MIN,
+            )
+            _out = make_basis_plot(_t_dense, _A_dense, _labels)
 
     page5 = mo.vstack(
         [
@@ -336,21 +306,12 @@ def _(
             _out,
         ],
         gap=0.75,
-    ).style({"maxWidth": "1100px", "width": "100%", "margin": "0 auto", "padding": "1.5rem 1rem"})
+    ).style(APP_PAGE_STYLE)
     return (page5,)
 
 
 @app.cell
-def _(mo, page3, page4, page5, sec1, sec2, sec3, section4_intro):
-    _page_style = {
-        "maxWidth": "1200px",
-        "width": "100%",
-        "margin": "0 auto",
-        "fontSize": "1.1rem",
-        "lineHeight": "1.75",
-        "padding": "1.5rem 1rem",
-    }
-
+def _(PAGE_STYLE, mo, page3, page4, page5, sec1, sec2, sec3, section4_intro):
     _sec4 = mo.vstack(
         [
             section4_intro,
@@ -361,9 +322,9 @@ def _(mo, page3, page4, page5, sec1, sec2, sec3, section4_intro):
 
     mo.ui.tabs(
         {
-            "1. Produs scalar": mo.vstack([sec1], gap=1).style(_page_style),
-            "2. Ortogonalitate": mo.vstack([sec2], gap=1).style(_page_style),
-            "3. Proiecție": mo.vstack([sec3], gap=1).style(_page_style),
+            "1. Produs scalar": mo.vstack([sec1], gap=1).style(PAGE_STYLE),
+            "2. Ortogonalitate": mo.vstack([sec2], gap=1).style(PAGE_STYLE),
+            "3. Proiecție": mo.vstack([sec3], gap=1).style(PAGE_STYLE),
             "4. Descompuneri ortogonale": _sec4,
             "5. Aplicație": page5,
         }

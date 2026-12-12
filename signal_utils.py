@@ -25,6 +25,18 @@ def read_csv_dataset(file) -> dict:
     return {"name": name, "columns": cols, "rows": rows}
 
 
+def load_datasets(files) -> tuple[list[dict], str | None]:
+    datasets = []
+    csv_error = None
+    for f in files:
+        try:
+            datasets.append(read_csv_dataset(f))
+        except Exception as e:
+            csv_error = f"Eroare la citirea CSV '{getattr(f, 'name', '?')}': {e}"
+            break
+    return datasets, csv_error
+
+
 def num_col(rows, col):
     vals = []
     for r in rows:
@@ -80,3 +92,75 @@ def build_basis(tvals, kind: str, dim: int):
         )
 
     return np.column_stack(cols), labels, info
+
+
+def select_signal(datasets: list[dict], wanted_name: str | None):
+    """Return (t, y, info, err). t/y are numpy arrays; y may be None."""
+    t = np.linspace(0.0, 1.0, 100)
+    y = None
+    info = None
+    err = None
+
+    if not datasets:
+        return t, y, info, err
+
+    ds = next((d for d in datasets if d["name"] == wanted_name), datasets[0])
+    cols = ds["columns"]
+    if len(cols) < 1:
+        return t, y, info, f"Datasetul '{ds['name']}' nu are coloane."
+
+    num_cols = []
+    for c in cols:
+        try:
+            num_col(ds["rows"], c)
+            num_cols.append(c)
+        except Exception:
+            pass
+
+    if len(num_cols) >= 2:
+        tc, yc = num_cols[0], num_cols[1]
+        try:
+            t = num_col(ds["rows"], tc)
+            y = num_col(ds["rows"], yc)
+            info = f"Dataset: {ds['name']} | t={tc}, y={yc}, n={len(y)}"
+        except Exception as e:
+            err = f"Eroare la citirea coloanelor: {e}"
+    elif len(num_cols) == 1:
+        yc = num_cols[0]
+        try:
+            y = num_col(ds["rows"], yc)
+            t = np.arange(len(y), dtype=float)
+            info = f"Dataset: {ds['name']} | y={yc}, t=0..{len(y)-1}, n={len(y)}"
+        except Exception as e:
+            err = f"Eroare la citirea coloanei: {e}"
+    else:
+        err = f"Datasetul '{ds['name']}' nu are coloane numerice."
+
+    return t, y, info, err
+
+
+def compute_signal_projection(t, y, kind: str, dim: int, densify_target: int = 1500):
+    """Return (t_plot, y_plot, y_proj, basis_info, err)."""
+    err = None
+    dim = int(dim)
+    if dim < 0:
+        return t, y, None, "", "Dimensiunea (d/k) trebuie să fie >= 0."
+
+    t_plot, y_plot = t, y
+    if y is not None and len(y) == len(t):
+        t_plot, y_plot = densify(t, y, target=densify_target)
+
+    A_t, _labels_t, basis_info = build_basis(t_plot, kind, dim)
+    y_proj = None
+    if y_plot is not None and len(y_plot) == len(t_plot):
+        Q, _ = np.linalg.qr(A_t, mode="reduced")
+        y_proj = Q @ (Q.T @ y_plot)
+
+    return t_plot, y_plot, y_proj, basis_info, err
+
+
+def compute_basis_preview(t, kind: str, dim: int, dense_points_min: int = 1200):
+    t = np.asarray(t, dtype=float)
+    t_dense = np.linspace(float(np.min(t)), float(np.max(t)), max(len(t), dense_points_min))
+    A_dense, labels, basis_info = build_basis(t_dense, kind, dim)
+    return t_dense, A_dense, labels, basis_info
