@@ -245,7 +245,8 @@ def _(csv_files, load_datasets, mo):
 
     options = [d["name"] for d in datasets] or ["(niciun CSV)"]
     dataset_pick = mo.ui.radio(options, value=options[0], label="Dataset")
-    return csv_error, dataset_pick, datasets
+    noise_pick = mo.ui.radio(["Fără zgomot", "Cu zgomot"], value="Fără zgomot", label="Zgomot")
+    return csv_error, dataset_pick, datasets, noise_pick
 
 
 @app.cell
@@ -255,13 +256,15 @@ def _(
     basis_kind, compute_basis_preview, compute_signal_projection,
     csv_error, csv_files,
     dataset_pick, datasets,
-    dim_in,
+    densify, dim_in,
     make_basis_plot, make_signal_projection_plot,
-    mo, np, sec5, select_signal,
+    mo, noise_pick, np, sec5, select_signal,
 ):
     _err = csv_error
+    _add_noise = (noise_pick.value == "Cu zgomot")
+    _y_clean = None
     if _err is None:
-        _t, _y, _info, _err = select_signal(datasets, dataset_pick.value)
+        _t, _y, _info, _err, _y_clean = select_signal(datasets, dataset_pick.value, add_noise=_add_noise)
     else:
         _t, _y, _info = np.linspace(0.0, 1.0, 100), None, None
 
@@ -285,7 +288,10 @@ def _(
         else:
             _signal_out = mo.md("")
             if _y_plot is not None and len(_y_plot) == len(_t_plot):
-                _signal_out = make_signal_projection_plot(_t_plot, _y_plot, _y_proj)
+                _y_clean_plot = None
+                if _add_noise and _y_clean is not None and len(_y_clean) == len(_t):
+                    _, _y_clean_plot = densify(_t, _y_clean, target=DENSIFY_TARGET)
+                _signal_out = make_signal_projection_plot(_t_plot, _y_plot, _y_proj, y_clean_plot=_y_clean_plot)
 
             _t_dense, _A_dense, _labels, _basis_info = compute_basis_preview(
                 _t,
@@ -302,7 +308,7 @@ def _(
                 [
                     mo.vstack(
                         [
-                            mo.hstack([dataset_pick, csv_files], justify="start", gap=1.0, wrap=True, align="end"),
+                            mo.hstack([dataset_pick, noise_pick, csv_files], justify="start", gap=1.0, wrap=True, align="end"),
                             mo.hstack([basis_kind, dim_in], justify="start", gap=1.0, wrap=True),
                             mo.callout(mo.md(_info), kind="neutral") if _info else mo.md(""),
                         ],

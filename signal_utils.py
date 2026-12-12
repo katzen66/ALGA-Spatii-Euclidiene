@@ -94,20 +94,21 @@ def build_basis(tvals, kind: str, dim: int):
     return np.column_stack(cols), labels, info
 
 
-def select_signal(datasets: list[dict], wanted_name: str | None):
-    """Return (t, y, info, err). t/y are numpy arrays; y may be None."""
+def select_signal(datasets: list[dict], wanted_name: str | None, add_noise: bool = False):
+    """Return (t, y, info, err, y_clean). t/y are numpy arrays; y may be None."""
     t = np.linspace(0.0, 1.0, 100)
     y = None
+    y_clean = None
     info = None
     err = None
 
     if not datasets:
-        return t, y, info, err
+        return t, y, info, err, y_clean
 
     ds = next((d for d in datasets if d["name"] == wanted_name), datasets[0])
     cols = ds["columns"]
     if len(cols) < 1:
-        return t, y, info, f"Datasetul '{ds['name']}' nu are coloane."
+        return t, y, info, f"Datasetul '{ds['name']}' nu are coloane.", y_clean
 
     num_cols = []
     for c in cols:
@@ -122,7 +123,18 @@ def select_signal(datasets: list[dict], wanted_name: str | None):
         try:
             t = num_col(ds["rows"], tc)
             y = num_col(ds["rows"], yc)
-            info = f"Dataset: {ds['name']} | t={tc}, y={yc}, n={len(y)}"
+            y_clean = y.copy()
+            noise_col = "zgomot" if "zgomot" in num_cols else (num_cols[2] if len(num_cols) > 2 else None)
+            if add_noise and noise_col is not None:
+                noise = num_col(ds["rows"], noise_col)
+                if len(noise) == len(y):
+                    y = y + noise
+                    info = f"Dataset: {ds['name']} | t={tc}, y={yc}+{noise_col}, n={len(y)}"
+                else:
+                    err = f"Coloana de zgomot '{noise_col}' are lungime diferită."
+            else:
+                y_clean = None
+                info = f"Dataset: {ds['name']} | t={tc}, y={yc}, n={len(y)}"
         except Exception as e:
             err = f"Eroare la citirea coloanelor: {e}"
     elif len(num_cols) == 1:
@@ -130,13 +142,14 @@ def select_signal(datasets: list[dict], wanted_name: str | None):
         try:
             y = num_col(ds["rows"], yc)
             t = np.arange(len(y), dtype=float)
+            y_clean = None
             info = f"Dataset: {ds['name']} | y={yc}, t=0..{len(y)-1}, n={len(y)}"
         except Exception as e:
             err = f"Eroare la citirea coloanei: {e}"
     else:
         err = f"Datasetul '{ds['name']}' nu are coloane numerice."
 
-    return t, y, info, err
+    return t, y, info, err, y_clean
 
 
 def compute_signal_projection(t, y, kind: str, dim: int, densify_target: int = 1500):

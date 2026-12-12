@@ -63,13 +63,23 @@ def make_r3_projection_plot(v: np.ndarray, w1: np.ndarray, w2: np.ndarray, basis
     return fig, proj, perp
 
 
-def make_signal_projection_plot(t_plot, y_plot, y_proj):
+def make_signal_projection_plot(t_plot, y_plot, y_proj, y_clean_plot=None):
     fig, ax = plt.subplots(figsize=(10, 4.2), dpi=160)
-    ax.plot(t_plot, y_plot, color="black", lw=1.0, alpha=0.5, label="semnal (y)")
+    if y_clean_plot is not None:
+        ax.plot(t_plot, y_plot, color="gray", lw=1.0, alpha=0.45, label="semnal cu zgomot (y)")
+        ax.plot(t_plot, y_clean_plot, color="black", lw=1.4, alpha=0.9, label="semnal real")
+    else:
+        ax.plot(t_plot, y_plot, color="black", lw=1.0, alpha=0.5, label="semnal (y)")
+
     if y_proj is not None:
-        err_line = y_plot - y_proj
         ax.plot(t_plot, y_proj, color="#d62728", lw=1.8, label="proiecția pe W")
-        ax.plot(t_plot, err_line, color="#2ca02c", lw=1.2, alpha=0.8, label="eroare (y - proj_W(y))")
+        if y_clean_plot is not None:
+            err_line = y_proj - y_clean_plot
+            ax.plot(t_plot, err_line, color="#2ca02c", lw=1.2, alpha=0.8, label="eroare (proj_W(y) - semnal real)")
+        else:
+            err_line = y_plot - y_proj
+            ax.plot(t_plot, err_line, color="#2ca02c", lw=1.2, alpha=0.8, label="eroare (y - proj_W(y))")
+
     ax.set_xlabel("t")
     ax.set_ylabel("y")
     ax.set_title("Semnalul încărcat, proiecția pe W și eroarea")
