@@ -92,7 +92,8 @@ def _(get_teorie_dir, load_md, mo):
     sec2 = mo.md(load_md(_teorie_dir / "02_ortogonalitate.md"))
     sec3 = mo.md(load_md(_teorie_dir / "03_proiectie.md"))
     section4_intro = mo.md(load_md(_teorie_dir / "04_descompuneri.md"))
-    return sec1, sec2, sec3, section4_intro
+    sec5 = mo.md(load_md(_teorie_dir / "05_aplicatie.md"))
+    return sec1, sec2, sec3, section4_intro, sec5
 
 
 @app.cell
@@ -256,7 +257,7 @@ def _(
     dataset_pick, datasets,
     dim_in,
     make_basis_plot, make_signal_projection_plot,
-    mo, np, select_signal,
+    mo, np, sec5, select_signal,
 ):
     _err = csv_error
     if _err is None:
@@ -296,8 +297,7 @@ def _(
 
     page5 = mo.vstack(
         [
-            mo.md("# 5. Aplicație"),
-            mo.md("Upload CSV (multiple), selectare dataset, definirea subspațiului relevant `W` și reprezentarea vectorilor bazei."),
+            sec5,
             mo.hstack(
                 [
                     mo.vstack(
