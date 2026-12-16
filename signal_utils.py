@@ -4,11 +4,76 @@ import io
 import numpy as np
 
 
+def _file_name_and_data(file):
+    # marimo UploadedFile-like
+    if hasattr(file, "name") and hasattr(file, "contents"):
+        return getattr(file, "name", "dataset.csv"), getattr(file, "contents")
+
+    # dict shape
+    if isinstance(file, dict):
+        return file.get("name", "dataset.csv"), file.get("contents", b"")
+
+    # tuple/list shapes: may be a wrapper (e.g. (FileUploadResults(...),))
+    if isinstance(file, (tuple, list)):
+        items = list(file)
+
+        # if it's a single wrapped file-like object, unwrap it
+        if len(items) == 1 and not isinstance(items[0], (str, bytes, bytearray)):
+            inner = items[0]
+            if hasattr(inner, "name") and hasattr(inner, "contents"):
+                return getattr(inner, "name", "dataset.csv"), getattr(inner, "contents")
+            if isinstance(inner, dict):
+                return inner.get("name", "dataset.csv"), inner.get("contents", b"")
+            if isinstance(inner, (tuple, list)):
+                return _file_name_and_data(inner)
+
+        # pick content: bytes/bytearray first, else string that looks like CSV/text
+        content_idx = None
+        for i, it in enumerate(items):
+            if isinstance(it, (bytes, bytearray)):
+                content_idx = i
+                break
+        if content_idx is None:
+            for i, it in enumerate(items):
+                if isinstance(it, str) and ("\n" in it or "," in it or ";" in it):
+                    content_idx = i
+                    break
+        # if content looks like a nested file object, unwrap
+        if content_idx is None:
+            for i, it in enumerate(items):
+                if hasattr(it, "name") and hasattr(it, "contents"):
+                    return getattr(it, "name", "dataset.csv"), getattr(it, "contents")
+        if content_idx is None and len(items) >= 2:
+            content_idx = len(items) - 1
+        elif content_idx is None:
+            content_idx = 0
+
+        # pick name: string that looks like filename
+        name = "dataset.csv"
+        for i, it in enumerate(items):
+            if i == content_idx:
+                continue
+            if isinstance(it, str) and ("." in it or len(it) < 120):
+                name = it
+                break
+
+        content = items[content_idx] if items else b""
+        # if selected content is itself a file-like object, unwrap
+        if hasattr(content, "name") and hasattr(content, "contents"):
+            return getattr(content, "name", "dataset.csv"), getattr(content, "contents")
+        return name or "dataset.csv", content
+
+    # fallback
+    return getattr(file, "name", "dataset.csv"), file
+
+
 def read_csv_dataset(file) -> dict:
-    name = getattr(file, "name", "dataset.csv")
-    data = file.contents
+    name, data = _file_name_and_data(file)
     if isinstance(data, bytes):
         text = data.decode("utf-8-sig", errors="replace")
+    elif hasattr(data, "read"):
+        raw = data.read()
+        text = raw.decode("utf-8-sig", errors="replace") if isinstance(raw, bytes) else str(raw)
     else:
         text = str(data)
 
@@ -170,6 +235,64 @@ def compute_signal_projection(t, y, kind: str, dim: int, densify_target: int = 1
         y_proj = Q @ (Q.T @ y_plot)
 
     return t_plot, y_plot, y_proj, basis_info, err
+
+
+def build_basis_from_csv(dataset: dict, tvals, dense: bool = False):
+    rows = dataset.get("rows", [])
+    cols = dataset.get("columns", [])
+    if not rows or not cols:
+        raise ValueError("CSV-ul de bază este gol.")
+
+    num_cols = []
+    for c in cols:
+        try:
+            num_col(rows, c)
+            num_cols.append(c)
+        except Exception:
+            pass
+    if not num_cols:
+        raise ValueError(
+            f"CSV-ul de bază nu are coloane numerice. cols={cols!r} rows={len(rows)} sample={rows[:2]!r}"
+        )
+
+    # dacă prima coloană e 't'/'time', o folosim ca axă și restul ca bază
+    t_col = None
+    basis_cols = num_cols[:]
+    if num_cols[0].lower() in {"t", "time", "x"} and len(num_cols) > 1:
+        t_col = num_cols[0]
+        basis_cols = num_cols[1:]
+
+    if not basis_cols:
+        raise ValueError("CSV-ul de bază trebuie să conțină cel puțin o coloană pentru bază.")
+
+    tvals = np.asarray(tvals, dtype=float)
+    if t_col is not None:
+        tb = num_col(rows, t_col)
+        # interpolează fiecare coloană de bază pe tvals
+        mat_cols = []
+        labels = []
+        for c in basis_cols:
+            yb = num_col(rows, c)
+            n = min(len(tb), len(yb))
+            mat_cols.append(np.interp(tvals, tb[:n], yb[:n]))
+            labels.append(f"${c}$")
+        A = np.column_stack(mat_cols)
+    else:
+        mat_cols = []
+        labels = []
+        for c in basis_cols:
+            yb = num_col(rows, c)
+            if len(yb) != len(tvals):
+                # încearcă interpolare pe index normalizat
+                xb = np.linspace(float(np.min(tvals)), float(np.max(tvals)), len(yb))
+                mat_cols.append(np.interp(tvals, xb, yb))
+            else:
+                mat_cols.append(np.asarray(yb, dtype=float))
+            labels.append(f"${c}$")
+        A = np.column_stack(mat_cols)
+
+    info = f"Subspațiu W din CSV: {dataset.get('name','basis.csv')} | coloane={len(labels)} | dim(W)={A.shape[1]}"
+    return A, labels, info
 
 
 def compute_basis_preview(t, kind: str, dim: int, dense_points_min: int = 1200):

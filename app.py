@@ -29,6 +29,7 @@ def _():
     from plots import make_basis_plot, make_r2_projection_plot, make_r3_projection_plot, make_signal_projection_plot
     from signal_utils import (
         build_basis,
+        build_basis_from_csv,
         compute_basis_preview, compute_signal_projection, densify,
         load_datasets, num_col, read_csv_dataset, select_signal,
     )
@@ -47,6 +48,7 @@ def _():
         R3_DEFAULT_W1, R3_DEFAULT_W1_STR,
         R3_DEFAULT_W2, R3_DEFAULT_W2_STR,
         build_basis,
+        build_basis_from_csv,
         compute_basis_preview, compute_signal_projection, densify,
         get_teorie_dir, load_datasets, load_md,
         make_basis_plot, make_r2_projection_plot, make_r3_projection_plot, make_signal_projection_plot,
@@ -235,12 +237,13 @@ def _(BASIS_DEFAULT, BASIS_OPTIONS, DIM_DEFAULT, mo):
     csv_files = mo.ui.file(filetypes=[".csv"], multiple=True, label="Încarcă CSV")
     basis_kind = mo.ui.radio(BASIS_OPTIONS, value=BASIS_DEFAULT, label="Bază W")
     dim_in = mo.ui.number(value=DIM_DEFAULT, step=1, label="d / k")
+    basis_csv = mo.ui.file(filetypes=[".csv"], multiple=False, label="CSV bază")
     show_opts = mo.ui.multiselect(
         options=["y (observat)", "s (semnal real)", "ŝ = proj_W(y)", "ŝ - s (eroare)", "r = y - ŝ (reziduu)"],
         value=["y (observat)", "s (semnal real)", "ŝ = proj_W(y)", "ŝ - s (eroare)", "r = y - ŝ (reziduu)"],
         label="Afișează",
     )
-    return basis_kind, csv_files, dim_in, show_opts
+    return basis_csv, basis_kind, csv_files, dim_in, show_opts
 
 
 @app.cell
@@ -259,12 +262,12 @@ def _(csv_files, load_datasets, mo):
 def _(
     APP_PAGE_STYLE,
     DENSE_POINTS_MIN, DENSIFY_TARGET,
-    basis_kind, compute_basis_preview, compute_signal_projection,
+    basis_csv, basis_kind, build_basis_from_csv, compute_basis_preview, compute_signal_projection,
     csv_error, csv_files,
     dataset_pick, datasets,
     densify, dim_in,
     make_basis_plot, make_signal_projection_plot,
-    mo, noise_pick, noise_sigma, np, sec5, select_signal, show_opts,
+    mo, noise_pick, noise_sigma, np, read_csv_dataset, sec5, select_signal, show_opts,
 ):
     _err = csv_error
     _noise_mode = noise_pick.value
@@ -288,13 +291,37 @@ def _(
         _out = mo.callout(mo.md(_err), kind="warn")
         _basis_info = ""
     else:
-        _t_plot, _y_plot, _y_proj, _basis_info, _proj_err = compute_signal_projection(
-            _t,
-            _y,
-            basis_kind.value,
-            _dim,
-            densify_target=DENSIFY_TARGET,
-        )
+        _t_plot, _y_plot, _y_proj, _basis_info, _proj_err = None, None, None, "", None
+
+        if basis_kind.value == "CSV":
+            _bv = basis_csv.value
+            _basis_files = _bv if isinstance(_bv, list) else ([_bv] if _bv else [])
+            if not _basis_files:
+                _proj_err = "Încarcă un CSV pentru bază (sau alege Polinomială/Fourier)."
+            else:
+                try:
+                    _basis_ds = read_csv_dataset(_basis_files[0])
+                    _t_plot, _y_plot = _t, _y
+                    if _y is not None and len(_y) == len(_t):
+                        _t_plot, _y_plot = densify(_t, _y, target=DENSIFY_TARGET)
+                    _A_t, _labels_t, _basis_info = build_basis_from_csv(_basis_ds, _t_plot)
+                    if _y_plot is not None and len(_y_plot) == len(_t_plot):
+                        _Q, _ = np.linalg.qr(_A_t, mode="reduced")
+                        _y_proj = _Q @ (_Q.T @ _y_plot)
+                    # preview bază
+                    _t_dense = np.linspace(float(np.min(_t_plot)), float(np.max(_t_plot)), max(len(_t_plot), DENSE_POINTS_MIN))
+                    _A_dense, _labels, _basis_info = build_basis_from_csv(_basis_ds, _t_dense)
+                except Exception as e:
+                    _proj_err = f"Eroare la baza CSV: {e}"
+        else:
+            _t_plot, _y_plot, _y_proj, _basis_info, _proj_err = compute_signal_projection(
+                _t,
+                _y,
+                basis_kind.value,
+                _dim,
+                densify_target=DENSIFY_TARGET,
+            )
+
         if _proj_err:
             _signal_out = mo.md("")
             _out = mo.callout(mo.md(_proj_err), kind="warn")
@@ -321,12 +348,13 @@ def _(
                         _num = np.linalg.norm(_y_plot - _y_proj)
                     _err_pct = 100.0 * _num / _den if _den > 1e-12 else None
 
-            _t_dense, _A_dense, _labels, _basis_info = compute_basis_preview(
-                _t,
-                basis_kind.value,
-                _dim,
-                dense_points_min=DENSE_POINTS_MIN,
-            )
+            if basis_kind.value != "CSV":
+                _t_dense, _A_dense, _labels, _basis_info = compute_basis_preview(
+                    _t,
+                    basis_kind.value,
+                    _dim,
+                    dense_points_min=DENSE_POINTS_MIN,
+                )
             _out = make_basis_plot(_t_dense, _A_dense, _labels)
 
     _matrix_md = mo.md(
@@ -384,6 +412,7 @@ $$
                                 [
                                     basis_kind,
                                     dim_in,
+                                    basis_csv,
                                     show_opts,
                                     mo.md(f"**Eroare aprox.:** `{_err_pct:.2f}%`") if _err_pct is not None else mo.md(""),
                                 ],

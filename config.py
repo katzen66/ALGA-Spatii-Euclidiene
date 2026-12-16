@@ -17,7 +17,7 @@ ELEV_MIN, ELEV_MAX, ELEV_DEFAULT = -90, 90, 22
 AZIM_MIN, AZIM_MAX, AZIM_DEFAULT = -180, 180, 40
 
 # Signal/basis controls
-BASIS_OPTIONS = ["Polinomială", "Fourier"]
+BASIS_OPTIONS = ["Polinomială", "Fourier", "CSV"]
 BASIS_DEFAULT = "Polinomială"
 DIM_DEFAULT = 2
 DENSIFY_TARGET = 1500

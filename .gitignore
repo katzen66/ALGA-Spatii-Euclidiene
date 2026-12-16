@@ -5,5 +5,7 @@
 !.gitignore
 !exemple
 !exemple/*
+!exemple_baze
+!exemple_baze/*
 !teorie
 !teorie/*
