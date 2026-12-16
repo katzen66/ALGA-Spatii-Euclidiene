@@ -282,6 +282,7 @@ def _(
         _t, _y, _info = np.linspace(0.0, 1.0, 100), None, None
 
     _dim = int(dim_in.value)
+    _err_pct = None
     if _err:
         _signal_out = mo.md("")
         _out = mo.callout(mo.md(_err), kind="warn")
@@ -311,6 +312,14 @@ def _(
                     y_clean_plot=_y_clean_plot,
                     show=set(show_opts.value or []),
                 )
+                if _y_proj is not None:
+                    if _y_clean_plot is not None:
+                        _den = np.linalg.norm(_y_clean_plot)
+                        _num = np.linalg.norm(_y_proj - _y_clean_plot)
+                    else:
+                        _den = np.linalg.norm(_y_plot)
+                        _num = np.linalg.norm(_y_plot - _y_proj)
+                    _err_pct = 100.0 * _num / _den if _den > 1e-12 else None
 
             _t_dense, _A_dense, _labels, _basis_info = compute_basis_preview(
                 _t,
@@ -319,6 +328,39 @@ def _(
                 dense_points_min=DENSE_POINTS_MIN,
             )
             _out = make_basis_plot(_t_dense, _A_dense, _labels)
+
+    _matrix_md = mo.md(
+        r"""
+Fie o bază $\{\phi_1,\ldots,\phi_m\}$ a lui $W$ și punctele de eșantionare $t_1,\ldots,t_N$. Matricea de forma:
+$$
+A=\begin{bmatrix}
+\phi_1(t_1) & \cdots & \phi_m(t_1)\\
+\vdots      & \ddots & \vdots\\
+\phi_1(t_N) & \cdots & \phi_m(t_N)
+\end{bmatrix}\in\mathbb{R}^{N\times m},
+\qquad
+y=\begin{bmatrix}y(t_1)\\ \vdots\\ y(t_N)\end{bmatrix}.
+$$
+
+Proiecție (minime pătrate):
+$$
+\hat{c}=\arg\min_{c\in\mathbb{R}^{m}}\|y-Ac\|^2
+\;\Rightarrow\;
+A^T A\,\hat{c}=A^T y,
+\qquad
+\hat{s}=A\hat{c}.
+$$
+
+Numeric (QR): $A=QR$, unde coloanele lui $Q$ formează o bază ortonormată a lui $W$ ($Q^TQ=I$), iar
+$$
+\hat{s}=QQ^T y,\qquad r=y-\hat{s}.
+$$
+"""
+    )
+
+    _basis_block = _out
+    if not _err:
+        _basis_block = mo.hstack([_out, _matrix_md], widths=[2, 1], gap=1.0, align="start")
 
     page5 = mo.vstack(
         [
@@ -338,7 +380,18 @@ def _(
                                 wrap=True,
                                 align="end",
                             ),
-                            mo.hstack([basis_kind, dim_in, show_opts], justify="start", gap=1.0, wrap=True),
+                            mo.hstack(
+                                [
+                                    basis_kind,
+                                    dim_in,
+                                    show_opts,
+                                    mo.md(f"**Eroare aprox.:** `{_err_pct:.2f}%`") if _err_pct is not None else mo.md(""),
+                                ],
+                                justify="start",
+                                gap=1.0,
+                                wrap=True,
+                                align="end",
+                            ),
                             mo.callout(mo.md(_info), kind="neutral") if _info else mo.md(""),
                         ],
                         gap=0.5,
@@ -350,7 +403,7 @@ def _(
                 align="start",
             ),
             mo.callout(mo.md(_basis_info), kind="neutral") if not _err else mo.md(""),
-            _out,
+            _basis_block,
         ],
         gap=0.75,
     ).style(APP_PAGE_STYLE)
